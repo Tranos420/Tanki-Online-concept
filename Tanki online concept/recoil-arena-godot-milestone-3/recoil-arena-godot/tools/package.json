@@ -1,0 +1,12 @@
+{
+  "name": "recoil-arena-asset-tools",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Development-only conversion tools for local tank assets",
+  "scripts": {
+    "import:starter": "node import_to_assets.cjs"
+  },
+  "dependencies": {
+    "assimpjs": "0.0.10"
+  }
+}

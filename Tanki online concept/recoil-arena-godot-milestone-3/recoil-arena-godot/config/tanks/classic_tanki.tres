@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="TankHandlingProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/tanks/tank_handling_profile.gd" id="1_handling"]
+
+[resource]
+script = ExtResource("1_handling")
+mass_kg = 1350.0
+center_of_mass = Vector3(0, 0.3, 0.12)
+acceleration = 12.5
+reverse_acceleration = 11.5
+maximum_speed = 13.5
+reverse_speed = 8.0
+braking = 16.0
+input_responsiveness = 8.5
+drive_force_application_depth = 0.52
+slope_traction_multiplier = 1.25
+turn_speed_degrees = 82.0
+moving_turn_speed_degrees = 82.0
+pivot_speed_degrees = 92.0
+moving_track_mix = 0.55
+angular_responsiveness = 8.5
+maximum_yaw_acceleration = 14.0
+turn_inertia_factor = 6.0
+traction = 1.35
+lateral_grip = 8.5
+maximum_lateral_acceleration = 20.0
+roll_pitch_damping = 2.2
+upright_spring = 14.0
+air_control = 0.0

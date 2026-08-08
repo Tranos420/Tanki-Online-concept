@@ -1,0 +1,102 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/settings/graphics_settings_panel.gd" id="1_panel"]
+
+[sub_resource type="StyleBoxFlat" id="PanelStyle"]
+bg_color = Color(0.12, 0.13, 0.135, 0.95)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.37, 0.39, 0.4, 0.92)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+shadow_color = Color(0, 0, 0, 0.42)
+shadow_size = 8
+
+[node name="GraphicsSettingsPanel" type="PanelContainer"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -694.0
+offset_top = 18.0
+offset_right = -18.0
+offset_bottom = 238.0
+grow_horizontal = 0
+theme_override_constants/panel_margin_left = 15
+theme_override_constants/panel_margin_top = 12
+theme_override_constants/panel_margin_right = 15
+theme_override_constants/panel_margin_bottom = 12
+theme_override_styles/panel = SubResource("PanelStyle")
+script = ExtResource("1_panel")
+
+[node name="Columns" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 54
+
+[node name="Left" type="VBoxContainer" parent="Columns"]
+custom_minimum_size = Vector2(295, 0)
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="AutomaticGraphicsQuality" type="CheckBox" parent="Columns/Left"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.94, 0.94, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 17
+text = "Automatic graphics quality"
+
+[node name="DynamicShadows" type="CheckBox" parent="Columns/Left"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.94, 0.94, 1)
+theme_override_font_sizes/font_size = 17
+text = "Dynamic shadows"
+
+[node name="DynamicLighting" type="CheckBox" parent="Columns/Left"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.94, 0.94, 1)
+theme_override_font_sizes/font_size = 17
+text = "Dynamic lighting"
+
+[node name="ShadowUnderTank" type="CheckBox" parent="Columns/Left"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.94, 0.94, 1)
+theme_override_font_sizes/font_size = 17
+text = "Shadow under tank"
+
+[node name="SoftParticles" type="CheckBox" parent="Columns/Left"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.94, 0.94, 1)
+theme_override_font_sizes/font_size = 17
+text = "Soft particles"
+
+[node name="Right" type="VBoxContainer" parent="Columns"]
+custom_minimum_size = Vector2(295, 0)
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="AlternatePaintBlending" type="CheckBox" parent="Columns/Right"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.94, 0.94, 1)
+theme_override_font_sizes/font_size = 17
+text = "Alternate paint blending"
+
+[node name="DeepShadows" type="CheckBox" parent="Columns/Right"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.94, 0.94, 1)
+theme_override_font_sizes/font_size = 17
+text = "Deep shadows"
+
+[node name="Fog" type="CheckBox" parent="Columns/Right"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.94, 0.94, 1)
+theme_override_font_sizes/font_size = 17
+text = "Fog"
+
+[node name="Antialiasing" type="CheckBox" parent="Columns/Right"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.94, 0.94, 1)
+theme_override_font_sizes/font_size = 17
+text = "Antialiasing"

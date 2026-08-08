@@ -1,0 +1,258 @@
+[gd_scene load_steps=24 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/tank/tank.tscn" id="1_tank"]
+[ext_resource type="Script" path="res://scripts/camera/third_person_camera.gd" id="2_camera"]
+[ext_resource type="Script" path="res://scripts/debug/debug_hud.gd" id="3_hud"]
+[ext_resource type="Script" path="res://scripts/audio/arena_ambient_audio.gd" id="4_ambient"]
+[ext_resource type="Script" path="res://scripts/settings/arena_graphics_controller.gd" id="5_graphics"]
+[ext_resource type="PackedScene" path="res://scenes/ui/graphics_settings_panel.tscn" id="6_graphics_panel"]
+[ext_resource type="Texture2D" path="res://assets/local_generated/maps/test_arena/asphalt.jpg" id="7_asphalt"]
+[ext_resource type="Texture2D" path="res://assets/local_generated/maps/test_arena/concrete.jpg" id="8_concrete"]
+[ext_resource type="Texture2D" path="res://assets/local_generated/maps/test_arena/steel.jpg" id="9_steel"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
+sky_top_color = Color(0.08, 0.16, 0.23, 1)
+sky_horizon_color = Color(0.55, 0.62, 0.63, 1)
+ground_bottom_color = Color(0.035, 0.045, 0.05, 1)
+ground_horizon_color = Color(0.33, 0.36, 0.36, 1)
+sun_angle_max = 18.0
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("SkyMaterial")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+ambient_light_source = 3
+ambient_light_color = Color(0.58, 0.67, 0.72, 1)
+ambient_light_energy = 0.72
+reflected_light_source = 2
+tonemap_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="GroundMaterial"]
+albedo_texture = ExtResource("7_asphalt")
+roughness = 0.92
+uv1_scale = Vector3(14, 14, 14)
+
+[sub_resource type="PlaneMesh" id="GroundMesh"]
+material = SubResource("GroundMaterial")
+size = Vector2(60, 60)
+subdivide_width = 30
+subdivide_depth = 30
+
+[sub_resource type="BoxShape3D" id="GroundShape"]
+size = Vector3(60, 1, 60)
+
+[sub_resource type="StandardMaterial3D" id="RampMaterial"]
+albedo_texture = ExtResource("8_concrete")
+roughness = 0.9
+uv1_scale = Vector3(2.5, 2.5, 2.5)
+
+[sub_resource type="BoxMesh" id="RampMesh"]
+material = SubResource("RampMaterial")
+size = Vector3(6, 0.55, 8)
+
+[sub_resource type="BoxShape3D" id="RampShape"]
+size = Vector3(6, 0.55, 8)
+
+[sub_resource type="StandardMaterial3D" id="BarrierMaterial"]
+albedo_texture = ExtResource("9_steel")
+metallic = 0.18
+roughness = 0.75
+uv1_scale = Vector3(2, 2, 2)
+
+[sub_resource type="BoxMesh" id="BarrierMesh"]
+material = SubResource("BarrierMaterial")
+size = Vector3(3, 2.5, 3)
+
+[sub_resource type="BoxShape3D" id="BarrierShape"]
+size = Vector3(3, 2.5, 3)
+
+[sub_resource type="StyleBoxFlat" id="PanelStyle"]
+bg_color = Color(0.02, 0.035, 0.045, 0.88)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.16, 0.76, 0.55, 0.7)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="WarningStyle"]
+bg_color = Color(0.35, 0.08, 0.04, 0.94)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[node name="TestArena" type="Node3D"]
+
+[node name="GraphicsController" type="Node" parent="."]
+script = ExtResource("5_graphics")
+world_environment_path = NodePath("../WorldEnvironment")
+sun_path = NodePath("../Sun")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.872665, -0.698132, 0)
+light_color = Color(0.92, 0.97, 1, 1)
+light_energy = 1.25
+shadow_enabled = true
+directional_shadow_max_distance = 80.0
+
+[node name="AmbientAudio" type="AudioStreamPlayer" parent="."]
+volume_db = -15.0
+script = ExtResource("4_ambient")
+ambient_sound_path = "res://assets/local_generated/audio/ambient/ambient.mp3"
+
+[node name="ArenaGeometry" type="Node3D" parent="."]
+
+[node name="Ground" type="StaticBody3D" parent="ArenaGeometry"]
+collision_layer = 1
+collision_mask = 3
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ArenaGeometry/Ground"]
+position = Vector3(0, -0.5, 0)
+shape = SubResource("GroundShape")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="ArenaGeometry/Ground"]
+mesh = SubResource("GroundMesh")
+
+[node name="Ramp" type="StaticBody3D" parent="ArenaGeometry"]
+position = Vector3(-8, 0.65, -5)
+rotation = Vector3(0.20944, 0, 0)
+collision_layer = 1
+collision_mask = 3
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ArenaGeometry/Ramp"]
+shape = SubResource("RampShape")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="ArenaGeometry/Ramp"]
+mesh = SubResource("RampMesh")
+
+[node name="BarrierLeft" type="StaticBody3D" parent="ArenaGeometry"]
+position = Vector3(-9, 1.25, -16)
+collision_layer = 1
+collision_mask = 3
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ArenaGeometry/BarrierLeft"]
+shape = SubResource("BarrierShape")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="ArenaGeometry/BarrierLeft"]
+mesh = SubResource("BarrierMesh")
+
+[node name="BarrierRight" type="StaticBody3D" parent="ArenaGeometry"]
+position = Vector3(9, 1.25, -16)
+collision_layer = 1
+collision_mask = 3
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ArenaGeometry/BarrierRight"]
+shape = SubResource("BarrierShape")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="ArenaGeometry/BarrierRight"]
+mesh = SubResource("BarrierMesh")
+
+[node name="Player" parent="." instance=ExtResource("1_tank")]
+position = Vector3(0, 0.08, 9)
+
+[node name="Target" parent="." instance=ExtResource("1_tank")]
+position = Vector3(0, 0.08, -12)
+rotation = Vector3(0, 3.14159, 0)
+player_control = false
+controller_enabled = false
+mass_override_kg = 900.0
+
+[node name="CameraRig" type="Node3D" parent="."]
+script = ExtResource("2_camera")
+target_path = NodePath("../Player/CameraPivot")
+orientation_path = NodePath("../Player/SuspensionRig/TurretPivot")
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig"]
+current = true
+fov = 67.0
+near = 0.08
+far = 300.0
+
+[node name="AudioListener3D" type="AudioListener3D" parent="CameraRig/Camera3D"]
+current = true
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("3_hud")
+tank_path = NodePath("../Player")
+visuals_path = NodePath("../Player/SuspensionRig/TankVisuals")
+
+[node name="ControlsPanel" type="PanelContainer" parent="HUD"]
+offset_left = 18.0
+offset_top = 18.0
+offset_right = 405.0
+offset_bottom = 116.0
+theme_override_styles/panel = SubResource("PanelStyle")
+
+[node name="Margin" type="MarginContainer" parent="HUD/ControlsPanel"]
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 10
+
+[node name="Text" type="Label" parent="HUD/ControlsPanel/Margin"]
+theme_override_colors/font_color = Color(0.84, 0.94, 0.91, 1)
+theme_override_font_sizes/font_size = 15
+text = "WASD / săgeți: hull    Z/X: turelă    C: centrează    Q/E: cameră\nSpace: Smoky    R: reset    F2: grafică    F3: diagnostic"
+
+[node name="GraphicsSettingsPanel" parent="HUD" instance=ExtResource("6_graphics_panel")]
+
+[node name="DebugPanel" type="PanelContainer" parent="HUD"]
+visible = false
+offset_left = 18.0
+offset_top = 132.0
+offset_right = 445.0
+offset_bottom = 385.0
+theme_override_styles/panel = SubResource("PanelStyle")
+
+[node name="Margin" type="MarginContainer" parent="HUD/DebugPanel"]
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 10
+
+[node name="DebugText" type="Label" parent="HUD/DebugPanel/Margin"]
+theme_override_colors/font_color = Color(0.55, 1, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+text = "Physics debug"
+
+[node name="AssetWarning" type="Label" parent="HUD"]
+visible = false
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 420.0
+offset_top = 20.0
+offset_right = -420.0
+offset_bottom = 62.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.82, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("WarningStyle")
+text = "Real tank assets missing"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Crosshair" type="Label" parent="HUD"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -10.0
+offset_top = -17.0
+offset_right = 10.0
+offset_bottom = 17.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.55, 1, 0.8, 0.72)
+theme_override_font_sizes/font_size = 24
+text = "+"
+horizontal_alignment = 1

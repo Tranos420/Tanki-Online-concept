@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="WeaponProfile" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/weapons/weapon_profile.gd" id="1"]
+[resource]
+script = ExtResource("1")
+damage = 62.0
+reload_time = 1.05
+range_m = 120.0
+impact_impulse = 5100.0
+recoil_impulse = 470.0
+recoil_angular_multiplier = 1.4
+muzzle_flash_texture_path = "res://assets/local_generated/turrets/smoky_m1/shot.png"
+impact_texture_path = "res://assets/local_generated/turrets/smoky_m1/fire.png"
+impact_frames = 23
+shot_sound_path = "res://assets/local_generated/turrets/smoky_m1/smoky_shot.mp3"

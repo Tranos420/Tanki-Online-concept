@@ -1,0 +1,168 @@
+[gd_scene load_steps=22 format=3]
+
+[ext_resource type="Script" path="res://scripts/tanks/tank_controller.gd" id="1_controller"]
+[ext_resource type="Resource" path="res://config/tanks/classic_tanki.tres" id="2_handling"]
+[ext_resource type="Script" path="res://scripts/tanks/tank_visual_assembler.gd" id="3_visuals"]
+[ext_resource type="Script" path="res://scripts/tanks/turret_controller.gd" id="4_turret"]
+[ext_resource type="Script" path="res://scripts/weapons/hitscan_weapon.gd" id="5_weapon"]
+[ext_resource type="Resource" path="res://config/weapons/smoky_m0.tres" id="6_weapon_profile"]
+[ext_resource type="Script" path="res://scripts/effects/muzzle_flash.gd" id="7_muzzle_flash"]
+[ext_resource type="Script" path="res://scripts/tanks/tank_suspension_visual.gd" id="8_suspension"]
+[ext_resource type="Script" path="res://scripts/audio/tank_engine_audio.gd" id="9_engine_audio"]
+[ext_resource type="Script" path="res://scripts/rendering/tank_blob_shadow.gd" id="10_blob_shadow"]
+[ext_resource type="Shader" path="res://shaders/blob_shadow.gdshader" id="11_blob_shader"]
+[ext_resource type="Script" path="res://scripts/weapons/tank_loadout_controller.gd" id="12_loadout"]
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexShape_hull"]
+points = PackedVector3Array(-1.65, 0.3, -2.59, 1.65, 0.3, -2.59, -1.65, 0.03, -1.95, 1.65, 0.03, -1.95, -1.65, 0.03, 1.95, 1.65, 0.03, 1.95, -1.65, 0.3, 2.59, 1.65, 0.3, 2.59, -1.65, 1.28, -2.3, 1.65, 1.28, -2.3, -1.65, 1.28, 2.3, 1.65, 1.28, 2.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape_turret"]
+size = Vector3(1.4, 0.78, 3.8)
+
+[sub_resource type="StandardMaterial3D" id="DebugMaterial"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.15, 0.95, 0.65, 0.18)
+no_depth_test = true
+cull_mode = 2
+
+[sub_resource type="BoxMesh" id="DebugHullMesh"]
+material = SubResource("DebugMaterial")
+size = Vector3(3.3, 1.28, 5.18)
+
+[sub_resource type="BoxMesh" id="DebugTurretMesh"]
+material = SubResource("DebugMaterial")
+size = Vector3(1.4, 0.78, 3.8)
+
+[sub_resource type="StandardMaterial3D" id="CenterMaterial"]
+shading_mode = 0
+albedo_color = Color(1, 0.25, 0.15, 1)
+no_depth_test = true
+
+[sub_resource type="SphereMesh" id="CenterMesh"]
+material = SubResource("CenterMaterial")
+radius = 0.11
+height = 0.22
+
+[sub_resource type="ShaderMaterial" id="BlobShadowMaterial"]
+render_priority = 1
+shader = ExtResource("11_blob_shader")
+
+[sub_resource type="PlaneMesh" id="BlobShadowMesh"]
+material = SubResource("BlobShadowMaterial")
+size = Vector2(4.3, 6.3)
+
+[node name="TankRoot" type="RigidBody3D" groups=["tanks"]]
+collision_layer = 2
+collision_mask = 3
+mass = 1350.0
+continuous_cd = true
+can_sleep = false
+linear_damp = 0.15
+angular_damp = 0.35
+contact_monitor = true
+max_contacts_reported = 16
+script = ExtResource("1_controller")
+handling = ExtResource("2_handling")
+
+[node name="HullCollider" type="CollisionShape3D" parent="."]
+shape = SubResource("ConvexShape_hull")
+
+[node name="TurretCollider" type="CollisionShape3D" parent="."]
+position = Vector3(0, 1.62, -0.29)
+shape = SubResource("BoxShape_turret")
+
+[node name="SuspensionRig" type="Node3D" parent="."]
+script = ExtResource("8_suspension")
+
+[node name="TankVisuals" type="Node3D" parent="SuspensionRig"]
+script = ExtResource("3_visuals")
+hull_scene_path = "res://assets/local_generated/hulls/viking_m0/hull.glb"
+turret_scene_path = "res://assets/local_generated/turrets/smoky_m0/turret.glb"
+hull_details_path = "res://assets/local_generated/hulls/viking_m0/details.png"
+hull_lightmap_path = "res://assets/local_generated/hulls/viking_m0/lightmap.jpg"
+hull_paint_path = "res://assets/local_generated/hulls/viking_m0/paint.jpg"
+turret_details_path = "res://assets/local_generated/turrets/smoky_m0/details.png"
+turret_lightmap_path = "res://assets/local_generated/turrets/smoky_m0/lightmap.jpg"
+turret_paint_path = "res://assets/local_generated/turrets/smoky_m0/paint.jpg"
+turret_pivot_path = NodePath("../TurretPivot")
+turret_visual_path = NodePath("../TurretPivot/TurretVisual")
+muzzle_point_path = NodePath("../TurretPivot/MuzzlePoint")
+
+[node name="TurretPivot" type="Node3D" parent="SuspensionRig"]
+position = Vector3(0, 1.25, 0.54)
+script = ExtResource("4_turret")
+
+[node name="TurretVisual" type="Node3D" parent="SuspensionRig/TurretPivot"]
+
+[node name="MuzzlePoint" type="Marker3D" parent="SuspensionRig/TurretPivot"]
+position = Vector3(0, 0.45, -2.82)
+
+[node name="MuzzleFlash" type="Node3D" parent="SuspensionRig/TurretPivot/MuzzlePoint"]
+visible = false
+script = ExtResource("7_muzzle_flash")
+
+[node name="VerticalRibbon" type="Sprite3D" parent="SuspensionRig/TurretPivot/MuzzlePoint/MuzzleFlash"]
+
+[node name="HorizontalRibbon" type="Sprite3D" parent="SuspensionRig/TurretPivot/MuzzlePoint/MuzzleFlash"]
+
+[node name="Weapon" type="Node3D" parent="SuspensionRig/TurretPivot"]
+script = ExtResource("5_weapon")
+profile = ExtResource("6_weapon_profile")
+tank_body_path = NodePath("../../..")
+muzzle_point_path = NodePath("../MuzzlePoint")
+muzzle_flash_path = NodePath("../MuzzlePoint/MuzzleFlash")
+shot_audio_path = NodePath("ShotAudio")
+
+[node name="ShotAudio" type="AudioStreamPlayer3D" parent="SuspensionRig/TurretPivot/Weapon"]
+unit_size = 10.0
+max_distance = 90.0
+
+[node name="EngineAudio" type="Node3D" parent="."]
+script = ExtResource("9_engine_audio")
+idle_sound_path = "res://assets/local_generated/audio/engines/legacy_idle.mp3"
+acceleration_sound_path = "res://assets/local_generated/audio/engines/legacy_acceleration.mp3"
+moving_loop_path = "res://assets/local_generated/audio/engines/legacy_loop.mp3"
+
+[node name="Loadout" type="Node" parent="."]
+script = ExtResource("12_loadout")
+visuals_path = NodePath("../SuspensionRig/TankVisuals")
+weapon_path = NodePath("../SuspensionRig/TurretPivot/Weapon")
+
+[node name="Idle" type="AudioStreamPlayer3D" parent="EngineAudio"]
+volume_db = -8.0
+
+[node name="Acceleration" type="AudioStreamPlayer3D" parent="EngineAudio"]
+volume_db = -6.0
+
+[node name="Moving" type="AudioStreamPlayer3D" parent="EngineAudio"]
+volume_db = -36.0
+
+[node name="BlobShadow" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = SubResource("BlobShadowMesh")
+script = ExtResource("10_blob_shadow")
+
+[node name="CameraPivot" type="Marker3D" parent="."]
+position = Vector3(0, 1.5, 0.45)
+
+[node name="GroundCheck" type="RayCast3D" parent="."]
+position = Vector3(0, 0.5, 0)
+target_position = Vector3(0, -1.7, 0)
+collision_mask = 1
+enabled = true
+
+[node name="DebugVisuals" type="Node3D" parent="." groups=["debug_visuals"]]
+visible = false
+
+[node name="HullCollider" type="MeshInstance3D" parent="DebugVisuals"]
+position = Vector3(0, 0.665, 0.04)
+mesh = SubResource("DebugHullMesh")
+
+[node name="TurretCollider" type="MeshInstance3D" parent="DebugVisuals"]
+position = Vector3(0, 1.62, -0.29)
+mesh = SubResource("DebugTurretMesh")
+
+[node name="CenterOfMass" type="MeshInstance3D" parent="DebugVisuals"]
+position = Vector3(0, 0.3, 0.12)
+mesh = SubResource("CenterMesh")

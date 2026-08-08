@@ -1,0 +1,23 @@
+# Godot editor cache
+.godot/
+
+# Local editor settings
+.vscode/
+.idea/
+
+# Exported builds
+build/
+dist/
+
+# Development dependencies
+tools/node_modules/
+tools/package-lock.json
+
+# Unverified third-party game assets stay local only
+external/TO-Assets/
+assets/local_generated/
+
+# Operating-system files
+Thumbs.db
+Desktop.ini
+.DS_Store
