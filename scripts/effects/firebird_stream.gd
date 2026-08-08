@@ -1,0 +1,91 @@
+class_name FirebirdStream
+extends Node3D
+
+
+var emitting: bool = false
+var texture: Texture2D
+var frame_count: int = 10
+var frames_per_second: float = 35.0
+var particle_pixel_size: float = 0.022
+var particle_speed: float = 20.0
+var particle_lifetime: float = 0.55
+var particles_per_second: float = 55.0
+var spread_degrees: float = 30.0
+
+var _spawn_budget: float = 0.0
+var _particles: Array[Dictionary] = []
+
+
+func _process(delta: float) -> void:
+	if emitting and texture != null:
+		_spawn_budget += delta * particles_per_second
+		while _spawn_budget >= 1.0:
+			_spawn_particle()
+			_spawn_budget -= 1.0
+	else:
+		_spawn_budget = 0.0
+	_update_particles(delta)
+
+
+func _spawn_particle() -> void:
+	var sprite := Sprite3D.new()
+	sprite.texture = texture
+	sprite.hframes = frame_count
+	sprite.frame = randi_range(0, maxi(frame_count - 1, 0))
+	sprite.pixel_size = particle_pixel_size * randf_range(0.9, 1.18)
+	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sprite.double_sided = true
+	sprite.shaded = false
+	sprite.transparent = true
+	var parent := get_tree().current_scene if get_tree().current_scene != null else get_tree().root
+	parent.add_child(sprite)
+	var half_angle := deg_to_rad(spread_degrees * 0.5)
+	var local_direction := Vector3(
+		tan(randf_range(-half_angle, half_angle)),
+		tan(randf_range(-half_angle, half_angle)),
+		-1.0
+	).normalized()
+	var world_direction := (global_basis * local_direction).normalized()
+	# Begin just beyond the real muzzle marker, small enough to look as if the
+	# flame is born inside the nozzle before it rapidly expands.
+	sprite.global_position = global_position + world_direction * 0.10
+	_particles.append({
+		"node": sprite,
+		"velocity": world_direction * particle_speed * randf_range(0.82, 1.12),
+		"age": 0.0,
+		"lifetime": particle_lifetime * randf_range(0.82, 1.18),
+		"start_scale": randf_range(0.26, 0.40),
+		"end_scale": randf_range(1.65, 1.95),
+	})
+
+
+func _update_particles(delta: float) -> void:
+	for index in range(_particles.size() - 1, -1, -1):
+		var particle: Dictionary = _particles[index]
+		var sprite := particle["node"] as Sprite3D
+		if not is_instance_valid(sprite):
+			_particles.remove_at(index)
+			continue
+		particle["age"] = float(particle["age"]) + delta
+		var ratio: float = float(particle["age"]) / float(particle["lifetime"])
+		if ratio >= 1.0:
+			sprite.queue_free()
+			_particles.remove_at(index)
+			continue
+		sprite.global_position += (particle["velocity"] as Vector3) * delta
+		sprite.frame = mini(floori(ratio * frame_count), frame_count - 1)
+		var alpha := smoothstep(1.0, 0.55, ratio)
+		sprite.modulate = Color(1.0, 0.82, 0.48, alpha)
+		var growth := smoothstep(0.0, 0.48, ratio)
+		var size := lerpf(
+			float(particle["start_scale"]), float(particle["end_scale"]), growth
+		)
+		sprite.scale = Vector3.ONE * size
+
+
+func _exit_tree() -> void:
+	for particle: Dictionary in _particles:
+		var sprite := particle["node"] as Sprite3D
+		if is_instance_valid(sprite):
+			sprite.queue_free()
+	_particles.clear()

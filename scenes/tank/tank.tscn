@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=3]
+[gd_scene load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://scripts/tanks/tank_controller.gd" id="1_controller"]
 [ext_resource type="Resource" path="res://config/tanks/classic_tanki.tres" id="2_handling"]
@@ -12,9 +12,14 @@
 [ext_resource type="Script" path="res://scripts/rendering/tank_blob_shadow.gd" id="10_blob_shadow"]
 [ext_resource type="Shader" path="res://shaders/blob_shadow.gdshader" id="11_blob_shader"]
 [ext_resource type="Script" path="res://scripts/weapons/tank_loadout_controller.gd" id="12_loadout"]
+[ext_resource type="Script" path="res://scripts/tanks/hull_loadout_controller.gd" id="13_hull_loadout"]
 
 [sub_resource type="ConvexPolygonShape3D" id="ConvexShape_hull"]
 points = PackedVector3Array(-1.65, 0.3, -2.59, 1.65, 0.3, -2.59, -1.65, 0.03, -1.95, 1.65, 0.03, -1.95, -1.65, 0.03, 1.95, 1.65, 0.03, 1.95, -1.65, 0.3, 2.59, 1.65, 0.3, 2.59, -1.65, 1.28, -2.3, 1.65, 1.28, -2.3, -1.65, 1.28, 2.3, 1.65, 1.28, 2.3)
+
+[sub_resource type="PhysicsMaterial" id="TankPhysicsMaterial"]
+friction = 0.12
+bounce = 0.02
 
 [sub_resource type="BoxShape3D" id="BoxShape_turret"]
 size = Vector3(1.4, 0.78, 3.8)
@@ -56,6 +61,7 @@ size = Vector2(4.3, 6.3)
 collision_layer = 2
 collision_mask = 3
 mass = 1350.0
+physics_material_override = SubResource("TankPhysicsMaterial")
 continuous_cd = true
 can_sleep = false
 linear_damp = 0.15
@@ -129,8 +135,12 @@ script = ExtResource("12_loadout")
 visuals_path = NodePath("../SuspensionRig/TankVisuals")
 weapon_path = NodePath("../SuspensionRig/TurretPivot/Weapon")
 
+[node name="HullLoadout" type="Node" parent="."]
+script = ExtResource("13_hull_loadout")
+visuals_path = NodePath("../SuspensionRig/TankVisuals")
+
 [node name="Idle" type="AudioStreamPlayer3D" parent="EngineAudio"]
-volume_db = -8.0
+volume_db = 12.0
 
 [node name="Acceleration" type="AudioStreamPlayer3D" parent="EngineAudio"]
 volume_db = -6.0

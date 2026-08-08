@@ -12,6 +12,7 @@ var pixel_size: float = 0.018:
 	set(value):
 		pixel_size = value
 		_apply_texture()
+var tint: Color = Color.WHITE
 
 var _remaining: float = 0.0
 
@@ -43,8 +44,8 @@ func _process(delta: float) -> void:
 
 func play_flash() -> void:
 	_remaining = duration
-	vertical_ribbon.modulate = Color.WHITE
-	horizontal_ribbon.modulate = Color.WHITE
+	vertical_ribbon.modulate = tint
+	horizontal_ribbon.modulate = tint
 	scale = Vector3.ONE * 0.82
 	visible = true
 

@@ -17,9 +17,13 @@ extends Node3D
 
 var status: String = "Waiting for model import"
 var loaded_successfully: bool = false
+var hull_label: String = "Viking / Medium"
+var turret_label: String = "Smoky M0"
 
 var _tank_shader: Shader = preload("res://shaders/classic_tank.gdshader")
 var _tank_materials: Array[ShaderMaterial] = []
+var _hull_instance: Node3D
+var _turret_instance: Node3D
 
 
 func _ready() -> void:
@@ -51,6 +55,7 @@ func _assemble_visuals() -> bool:
 		return false
 
 	add_child(hull_instance)
+	_hull_instance = hull_instance
 	_apply_classic_material(
 		hull_instance,
 		hull_details_path,
@@ -67,6 +72,7 @@ func _assemble_visuals() -> bool:
 		push_warning("TurretMount marker missing; using configured fallback position.")
 
 	turret_visual.add_child(turret_instance)
+	_turret_instance = turret_instance
 	_apply_classic_material(
 		turret_instance,
 		turret_details_path,
@@ -76,11 +82,50 @@ func _assemble_visuals() -> bool:
 
 	var imported_muzzle := turret_instance.find_child("MuzzlePoint", true, false) as Node3D
 	if imported_muzzle != null:
-		muzzle_point.position = turret_pivot.to_local(imported_muzzle.global_position)
+		var muzzle_global := imported_muzzle.global_position
+		var alternate_muzzle := turret_instance.find_child(
+			"MuzzlePointAlternate", true, false
+		) as Node3D
+		if alternate_muzzle != null:
+			muzzle_global = (muzzle_global + alternate_muzzle.global_position) * 0.5
+		muzzle_point.position = turret_pivot.to_local(muzzle_global)
 	else:
 		push_warning("MuzzlePoint marker missing; using configured fallback position.")
 
-	status = "Viking M0 + Smoky M0 real models loaded"
+	_update_status()
+	return true
+
+
+func replace_hull(
+	new_scene_path: String,
+	new_details_path: String,
+	new_lightmap_path: String,
+	new_paint_path: String,
+	label: String
+) -> bool:
+	var hull_scene := _load_scene(new_scene_path)
+	var turret_pivot := get_node_or_null(turret_pivot_path) as Node3D
+	if hull_scene == null or turret_pivot == null:
+		return false
+	if is_instance_valid(_hull_instance):
+		remove_child(_hull_instance)
+		_hull_instance.queue_free()
+	var hull_instance := hull_scene.instantiate() as Node3D
+	if hull_instance == null:
+		return false
+	add_child(hull_instance)
+	_hull_instance = hull_instance
+	move_child(hull_instance, 0)
+	_apply_classic_material(
+		hull_instance, new_details_path, new_lightmap_path, new_paint_path
+	)
+	var imported_mount := hull_instance.find_child("TurretMount", true, false) as Node3D
+	if imported_mount != null:
+		turret_pivot.position = turret_pivot.get_parent_node_3d().to_local(
+			imported_mount.global_position
+		)
+	hull_label = label
+	_update_status()
 	return true
 
 
@@ -97,20 +142,33 @@ func replace_turret(
 	var turret_scene := _load_scene(new_scene_path)
 	if turret_pivot == null or turret_visual == null or muzzle_point == null or turret_scene == null:
 		return false
-	for child in turret_visual.get_children():
-		child.queue_free()
+	if is_instance_valid(_turret_instance):
+		turret_visual.remove_child(_turret_instance)
+		_turret_instance.queue_free()
 	var turret_instance := turret_scene.instantiate() as Node3D
 	if turret_instance == null:
 		return false
 	turret_visual.add_child(turret_instance)
+	_turret_instance = turret_instance
 	_apply_classic_material(
 		turret_instance, new_details_path, new_lightmap_path, new_paint_path
 	)
 	var imported_muzzle := turret_instance.find_child("MuzzlePoint", true, false) as Node3D
 	if imported_muzzle != null:
-		muzzle_point.position = turret_pivot.to_local(imported_muzzle.global_position)
-	status = "Viking M0 + %s loaded" % label
+		var muzzle_global := imported_muzzle.global_position
+		var alternate_muzzle := turret_instance.find_child(
+			"MuzzlePointAlternate", true, false
+		) as Node3D
+		if alternate_muzzle != null:
+			muzzle_global = (muzzle_global + alternate_muzzle.global_position) * 0.5
+		muzzle_point.position = turret_pivot.to_local(muzzle_global)
+	turret_label = label
+	_update_status()
 	return true
+
+
+func _update_status() -> void:
+	status = "%s + %s loaded" % [hull_label, turret_label]
 
 
 func _load_scene(path: String) -> PackedScene:

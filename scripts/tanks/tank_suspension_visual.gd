@@ -44,10 +44,15 @@ func _physics_process(delta: float) -> void:
 	)
 	_previous_forward_speed = forward_speed
 
+	var pitch_response := pitch_degrees_per_acceleration
+	var pitch_limit := maximum_pitch_degrees
+	if _tank.handling != null:
+		pitch_response = _tank.handling.acceleration_pitch_response
+		pitch_limit = _tank.handling.maximum_visual_pitch_degrees
 	var target_pitch := deg_to_rad(clampf(
-		longitudinal_acceleration * pitch_degrees_per_acceleration,
-		-maximum_pitch_degrees,
-		maximum_pitch_degrees
+		longitudinal_acceleration * pitch_response,
+		-pitch_limit,
+		pitch_limit
 	))
 	var target_heave := -minf(
 		absf(longitudinal_acceleration) * heave_per_acceleration,
@@ -78,14 +83,29 @@ func _get_forward_speed() -> float:
 	return _tank.linear_velocity.dot(-_tank.global_basis.z.normalized())
 
 
+func reset_motion_state() -> void:
+	_previous_forward_speed = 0.0
+	_pitch = 0.0
+	_pitch_velocity = 0.0
+	_roll = 0.0
+	_roll_velocity = 0.0
+	_heave = 0.0
+	_heave_velocity = 0.0
+	rotation = Vector3.ZERO
+	position.y = 0.0
+
+
 func _on_weapon_fired(_recoil_impulse: float, shot_direction: Vector3) -> void:
 	if _tank == null:
 		return
 	var local_direction := _tank.global_basis.inverse() * shot_direction
+	var response := (
+		_tank.handling.recoil_visual_response if _tank.handling != null else 1.0
+	)
 	_pitch_velocity += (
-		deg_to_rad(recoil_rock_degrees_per_second) * -local_direction.z
+		deg_to_rad(recoil_rock_degrees_per_second) * -local_direction.z * response
 	)
 	_roll_velocity += (
-		deg_to_rad(recoil_rock_degrees_per_second) * local_direction.x
+		deg_to_rad(recoil_rock_degrees_per_second) * local_direction.x * response
 	)
-	_heave_velocity -= recoil_heave_speed
+	_heave_velocity -= recoil_heave_speed * response

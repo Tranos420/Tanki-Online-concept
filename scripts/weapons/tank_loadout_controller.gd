@@ -1,7 +1,7 @@
 class_name TankLoadoutController
 extends Node
 
-const WEAPONS := ["smoky", "firebird", "twins"]
+const WEAPONS := ["smoky", "firebird", "twins", "railgun"]
 
 @export var visuals_path: NodePath
 @export var weapon_path: NodePath
@@ -19,12 +19,9 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"weapon_smoky"):
-		select_weapon("smoky")
-	elif event.is_action_pressed(&"weapon_firebird"):
-		select_weapon("firebird")
-	elif event.is_action_pressed(&"weapon_twins"):
-		select_weapon("twins")
+	if event.is_action_pressed(&"cycle_weapon"):
+		var next_index := (WEAPONS.find(weapon_name) + 1) % WEAPONS.size()
+		select_weapon(WEAPONS[next_index])
 	elif event.is_action_pressed(&"toggle_weapon_modification"):
 		modification = 1 - modification
 		_apply_loadout()
@@ -44,8 +41,7 @@ func _apply_loadout() -> void:
 	if not ResourceLoader.exists(profile_path):
 		push_warning("Weapon profile missing: %s" % profile_path)
 		return
-	weapon.profile = load(profile_path) as WeaponProfile
-	weapon._ready()
+	weapon.set_profile(load(profile_path) as WeaponProfile)
 	visuals.replace_turret(
 		base + "turret.glb",
 		base + "details.png",

@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="TankHandlingProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/tanks/tank_handling_profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+hull_id = "wasp"
+display_name = "Wasp / Light"
+mass_kg = 820.0
+center_of_mass = Vector3(0, 0.24, 0.08)
+collider_scale = Vector3(0.78, 0.78, 0.82)
+acceleration = 11.0
+reverse_acceleration = 9.8
+maximum_speed = 15.8
+reverse_speed = 9.4
+braking = 15.0
+coast_deceleration = 5.0
+passive_ground_deceleration = 8.5
+passive_push_deceleration = 0.7
+push_force_multiplier = 1.75
+input_responsiveness = 7.2
+drive_force_application_depth = 0.42
+slope_traction_multiplier = 1.22
+turn_speed_degrees = 104.0
+moving_turn_speed_degrees = 86.0
+pivot_speed_degrees = 92.0
+moving_track_mix = 0.58
+angular_responsiveness = 8.0
+maximum_yaw_acceleration = 14.0
+turn_inertia_factor = 4.8
+steering_fade_in = 10.5
+steering_fade_out = 18.0
+traction = 1.28
+lateral_grip = 6.8
+maximum_lateral_acceleration = 17.0
+steering_drift = 0.40
+roll_pitch_damping = 2.0
+upright_spring = 13.0
+air_control = 0.0
+acceleration_pitch_response = 0.42
+maximum_visual_pitch_degrees = 6.2
+recoil_visual_response = 1.35

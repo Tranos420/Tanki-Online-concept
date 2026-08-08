@@ -1,4 +1,4 @@
-[gd_scene load_steps=24 format=3]
+[gd_scene load_steps=28 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/tank/tank.tscn" id="1_tank"]
 [ext_resource type="Script" path="res://scripts/camera/third_person_camera.gd" id="2_camera"]
@@ -9,6 +9,7 @@
 [ext_resource type="Texture2D" path="res://assets/local_generated/maps/test_arena/asphalt.jpg" id="7_asphalt"]
 [ext_resource type="Texture2D" path="res://assets/local_generated/maps/test_arena/concrete.jpg" id="8_concrete"]
 [ext_resource type="Texture2D" path="res://assets/local_generated/maps/test_arena/steel.jpg" id="9_steel"]
+[ext_resource type="Script" path="res://scripts/ui/reload_bar.gd" id="10_reload"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
 sky_top_color = Color(0.08, 0.16, 0.23, 1)
@@ -86,6 +87,17 @@ corner_radius_top_left = 6
 corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxEmpty" id="ReloadBackground"]
+
+[sub_resource type="StyleBoxEmpty" id="ReloadBarBackground"]
+
+[sub_resource type="StyleBoxFlat" id="ReloadBarFill"]
+bg_color = Color(0.18, 0.90, 0.62, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
 
 [node name="TestArena" type="Node3D"]
 
@@ -201,7 +213,30 @@ theme_override_constants/margin_bottom = 10
 [node name="Text" type="Label" parent="HUD/ControlsPanel/Margin"]
 theme_override_colors/font_color = Color(0.84, 0.94, 0.91, 1)
 theme_override_font_sizes/font_size = 15
-text = "WASD / săgeți: hull    Z/X: turelă    C: centrează    Q/E: cameră\nSpace: Smoky    R: reset    F2: grafică    F3: diagnostic"
+text = "WASD / săgeți: hull    Z/X: turelă    C: centrează    Q/E: cameră\nT: schimbă tureta    H: schimbă hull-ul    V: M0/M1    Space: foc"
+
+[node name="ReloadBar" type="PanelContainer" parent="HUD"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -170.0
+offset_top = -34.0
+offset_right = 170.0
+offset_bottom = -22.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("ReloadBackground")
+script = ExtResource("10_reload")
+weapon_path = NodePath("../../Player/SuspensionRig/TurretPivot/Weapon")
+
+[node name="Bar" type="ProgressBar" parent="HUD/ReloadBar"]
+custom_minimum_size = Vector2(340, 8)
+value = 100.0
+show_percentage = false
+theme_override_styles/background = SubResource("ReloadBarBackground")
+theme_override_styles/fill = SubResource("ReloadBarFill")
 
 [node name="GraphicsSettingsPanel" parent="HUD" instance=ExtResource("6_graphics_panel")]
 

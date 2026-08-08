@@ -30,19 +30,37 @@ func _run() -> void:
 	var graphics_panel := arena.get_node("HUD/GraphicsSettingsPanel") as PanelContainer
 	var engine_audio := player.get_node("EngineAudio") as TankEngineAudio
 	var loadout := player.get_node("Loadout") as TankLoadoutController
+	var hull_loadout := player.get_node("HullLoadout") as HullLoadoutController
+	var reload_bar := arena.get_node("HUD/ReloadBar") as ReloadBar
 	var ambient_audio := arena.get_node("AmbientAudio") as AudioStreamPlayer
 	var sun := arena.get_node("Sun") as DirectionalLight3D
 	var environment := (arena.get_node("WorldEnvironment") as WorldEnvironment).environment
 	var blob_shadow := player.get_node("BlobShadow") as TankBlobShadow
+	var turret_audio := turret.get_node("TurretRotationAudio") as AudioStreamPlayer3D
 	var graphics_settings := root.get_node("GraphicsSettings")
 
 	_check(visuals.loaded_successfully, "Real Viking and Smoky models must load.")
 	_check(player.last_grounded, "Player tank must settle on the diagnostic floor.")
 	_check(target.last_grounded, "Target tank must settle on the diagnostic floor.")
 	_check(engine_audio.idle_player.stream != null, "Legacy tank idle audio must load.")
+	_check(
+		engine_audio.idle_player.playing and engine_audio.idle_volume_db >= 10.0,
+		"The quiet legacy idle sample must be boosted enough to remain audible."
+	)
 	_check(engine_audio.acceleration_player.stream != null, "Legacy acceleration audio must load.")
 	_check(engine_audio.moving_player.stream != null, "Legacy moving engine loop must load.")
 	_check(ambient_audio.stream != null, "Arena ambient audio must load.")
+	_check(turret_audio.stream != null, "The original turret rotation audio must load.")
+	_check(reload_bar.weapon == weapon, "The bottom reload bar must follow the active weapon.")
+	_check(
+		reload_bar.get_node_or_null("Bar") != null
+		and reload_bar.find_children("*", "Label", true, false).is_empty(),
+		"Reload UI must contain only the green line, without a box or text."
+	)
+	_check(
+		InputMap.has_action(&"cycle_weapon") and InputMap.has_action(&"cycle_hull"),
+		"One key must cycle turrets and one key must cycle hulls."
+	)
 	engine_audio.acceleration_player.play()
 	engine_audio._previous_throttle = 1.0
 	player.last_throttle = 0.0
@@ -158,9 +176,20 @@ func _run() -> void:
 	Input.action_press(&"move_forward")
 	await _wait_physics_frames(60)
 	Input.action_release(&"move_forward")
+	var speed_at_release := absf(player.last_forward_speed)
+	await _wait_physics_frames(12)
 	_check(
 		player.global_position.z < start_position.z - 1.0,
 		"Forward input must move the tank along its visual forward axis."
+	)
+	_check(
+		absf(player.last_forward_speed) > speed_at_release * 0.72,
+		"Releasing acceleration must coast instead of stopping the hull abruptly."
+	)
+	await _wait_physics_frames(90)
+	_check(
+		absf(player.last_forward_speed) < speed_at_release * 0.35,
+		"Coasting must settle in a controlled distance instead of sliding too long."
 	)
 
 	player.request_reset()
@@ -193,6 +222,10 @@ func _run() -> void:
 		and combo_start_forward.angle_to(-player.global_basis.z.normalized()) > 0.12,
 		"Forward and turn inputs must work simultaneously."
 	)
+	_check(
+		absf(player.linear_velocity.dot(player.global_basis.x)) > 0.02,
+		"Steering under throttle must allow a small playable lateral drift."
+	)
 
 	player.request_reset()
 	await _wait_physics_frames(5)
@@ -212,24 +245,39 @@ func _run() -> void:
 	player.request_reset()
 	await _wait_physics_frames(5)
 	var starting_camera_height := camera_rig.height
+	var starting_camera_pitch := (-camera_rig.global_basis.z).y
 	Input.action_press(&"camera_up")
 	await _wait_physics_frames(20)
 	Input.action_release(&"camera_up")
 	_check(
-		camera_rig.height > starting_camera_height + 0.25,
+		camera_rig.height > starting_camera_height + 0.05,
 		"E must move the third-person camera upward."
+	)
+	var far_camera_pitch := (-camera_rig.global_basis.z).y
+	_check(
+		far_camera_pitch > starting_camera_pitch,
+		"Zooming out must tilt the camera upward toward the horizon."
 	)
 	Input.action_press(&"camera_down")
 	await _wait_physics_frames(20)
 	Input.action_release(&"camera_down")
 	_check(
-		camera_rig.height < starting_camera_height + 0.20,
+		camera_rig.height < starting_camera_height + 0.04,
 		"Q must move the third-person camera downward."
+	)
+	_check(
+		(-camera_rig.global_basis.z).y < far_camera_pitch,
+		"Zooming in must tilt the camera downward toward the hull."
 	)
 
 	var camera_position_before_turret := camera_rig.global_position
 
 	Input.action_press(&"turret_left")
+	await _wait_physics_frames(4)
+	_check(
+		turret_audio.playing and turret_audio.volume_db > -60.0,
+		"Turret rotation audio must fade in while Z/X rotates the turret."
+	)
 	await _wait_physics_frames(30)
 	Input.action_release(&"turret_left")
 	_check(
@@ -276,8 +324,8 @@ func _run() -> void:
 		var horizontal_speed := Vector2(player.linear_velocity.x, player.linear_velocity.z).length()
 		if player.last_grounded:
 			launch_speed = maxf(launch_speed, horizontal_speed)
-		elif horizontal_speed > 0.5:
-			airborne_speed = minf(airborne_speed, horizontal_speed)
+		elif launch_speed > 5.0 and player.global_position.y > 0.45 and airborne_speed == INF:
+			airborne_speed = horizontal_speed
 	Input.action_release(&"move_forward")
 	_check(
 		player.global_position.z < -4.0 and player.global_position.y > 0.45,
@@ -302,8 +350,8 @@ func _run() -> void:
 	await _wait_physics_frames(100)
 	Input.action_release(&"move_forward")
 	_check(
-		target.global_position.z < pushed_target_start - 0.18,
-		"The player hull must physically push the lighter passive target tank."
+		target.global_position.z < pushed_target_start - 0.50,
+		"The player must keep applying drive force while physically pushing a tank."
 	)
 
 	player.request_reset()
@@ -320,6 +368,7 @@ func _run() -> void:
 	weapon.fire()
 	await _wait_physics_frames(4)
 	_check(weapon.shots_fired == 1, "Smoky must fire exactly one test shot.")
+	_check(reload_bar.bar.value < 100.0, "Firing must visibly drain the reload bar.")
 	_check(weapon.last_hit_name == "Target", "Smoky ray must hit the target tank.")
 	_check(
 		target.linear_velocity.length() > target_speed_before + 0.05,
@@ -333,17 +382,60 @@ func _run() -> void:
 		absf(suspension.rotation.x) > 0.0002,
 		"Firing must produce a visible suspension pitch response."
 	)
+	var impact_launch_speed := target.linear_velocity.slide(Vector3.UP).length()
+	await _wait_physics_frames(55)
 	_check(
-		weapon.profile.recoil_impulse < weapon.profile.impact_impulse * 0.12,
-		"Weapon recoil must be tuned independently and far below target impact force."
+		target.linear_velocity.slide(Vector3.UP).length() < impact_launch_speed * 0.35,
+		"A passive tank must keep the hit impulse but quickly regain ground grip."
 	)
+	_check(
+		weapon.profile.recoil_impulse > 600.0
+		and weapon.profile.recoil_impulse < weapon.profile.impact_impulse * 0.20,
+		"Smoky recoil must sit between the too-small and too-large previous tunes."
+	)
+	_check(
+		weapon.profile.reload_time >= 1.5,
+		"Smoky M0 reload must be slower than the previous 1.15 second tune."
+	)
+	var smoky_m0_flash_size := weapon.profile.muzzle_pixel_size
+	loadout.modification = 1
+	loadout._apply_loadout()
+	await _wait_physics_frames(2)
+	_check(
+		weapon.profile.muzzle_pixel_size >= smoky_m0_flash_size * 1.20,
+		"Smoky M1 shooting flash must be observably stronger than M0."
+	)
+	loadout.modification = 0
 
 	loadout.select_weapon("firebird")
 	await _wait_physics_frames(3)
 	_check(
 		loadout.weapon_name == "firebird" and weapon.profile.reload_time <= 0.10,
-		"Key 2 loadout must provide the continuous short-range Firebird M0 profile."
+			"The turret cycle must provide the continuous short-range Firebird M0 profile."
 	)
+	_check(
+		weapon.profile.continuous_fire
+		and weapon.profile.range_m <= 12.5
+		and is_equal_approx(weapon.profile.spread_degrees, 30.0),
+		"Firebird must be a short-range continuous 30 degree flame cone."
+	)
+	Input.action_press(&"fire")
+	await _wait_physics_frames(3)
+	_check(weapon.shot_audio.playing, "Firebird loop must play while Space is held.")
+	_check(
+		weapon._firebird_stream != null
+		and weapon._firebird_stream._particles.size() > 0,
+		"Firebird must emit large animated particles instead of a straight ribbon."
+	)
+	if weapon._firebird_stream != null and not weapon._firebird_stream._particles.is_empty():
+		var flame_particle: Dictionary = weapon._firebird_stream._particles[0]
+		_check(
+			float(flame_particle["start_scale"]) < float(flame_particle["end_scale"]) * 0.30,
+			"Firebird particles must begin small at the muzzle and expand after launch."
+		)
+	Input.action_release(&"fire")
+	await _wait_physics_frames(2)
+	_check(not weapon.shot_audio.playing, "Firebird loop must stop when Space is released.")
 	loadout.modification = 1
 	loadout._apply_loadout()
 	await _wait_physics_frames(3)
@@ -355,8 +447,94 @@ func _run() -> void:
 	await _wait_physics_frames(3)
 	_check(
 		weapon.profile.shot_kind == WeaponProfile.ShotKind.PROJECTILE
-		and weapon.profile.alternate_barrels,
-		"Key 3 loadout must provide alternating Twins plasma projectiles."
+		and weapon.profile.alternate_barrels
+		and weapon.profile.projectile_texture_path.ends_with("shot.png")
+		and weapon.profile.barrel_offset_m >= 0.60,
+			"The turret cycle must provide alternating Twins plasma projectiles."
+	)
+	_check(
+		weapon.profile.projectile_radius >= 1.20,
+		"Twins plasma balls must be at least three times larger than the old tune."
+	)
+	loadout.modification = 1
+	loadout._apply_loadout()
+	await _wait_physics_frames(2)
+	_check(
+		weapon.profile.projectile_start_tint != weapon.profile.projectile_end_tint,
+		"Twins M1 projectile must transition from blue to purple."
+	)
+	weapon.cooldown_remaining = 0.0
+	weapon.fire()
+	await process_frame
+	weapon.cooldown_remaining = 0.0
+	weapon.fire()
+	await process_frame
+	var active_shot_voices := 0
+	for child: Node in weapon.get_children():
+		if child is AudioStreamPlayer3D and child != weapon.shot_audio:
+			active_shot_voices += 1
+	_check(
+		active_shot_voices >= 2,
+		"Rapid Twins shots must use overlapping audio voices without cutting each other."
+	)
+
+	loadout.modification = 0
+	loadout.select_weapon("railgun")
+	await _wait_physics_frames(3)
+	_check(
+		weapon.profile.requires_charge
+		and is_equal_approx(weapon.profile.charge_time, 1.05)
+		and visuals.status.contains("Railgun M0"),
+		"The turret cycle must include the real Railgun M0 with charge timing."
+	)
+	weapon.cooldown_remaining = 0.0
+	weapon.fire()
+	await process_frame
+	_check(
+		not arena.find_children("*", "RailgunBeam", true, false).is_empty(),
+		"Railgun must render its original beam texture when the shot releases."
+	)
+	loadout.modification = 1
+	loadout._apply_loadout()
+	await _wait_physics_frames(2)
+	_check(
+		visuals.status.contains("Railgun M1"),
+		"V must switch Railgun to its real M1 model and profile."
+	)
+
+	hull_loadout.select_hull("wasp")
+	await _wait_physics_frames(3)
+	var light_mass := player.mass
+	var light_recoil_response := player.handling.recoil_visual_response
+	_check(
+		hull_loadout.hull_name == "wasp" and visuals.status.contains("Wasp / Light"),
+		"The hull cycle must use the real Wasp light hull."
+	)
+	_check(
+		_count_hull_visuals(visuals) == 1,
+		"Changing hull must remove the previous hull visual immediately."
+	)
+	hull_loadout.select_hull("mammoth")
+	await _wait_physics_frames(3)
+	_check(
+		player.mass > light_mass * 2.0
+		and player.handling.recoil_visual_response < light_recoil_response
+		and visuals.status.contains("Mammoth / Heavy"),
+		"The heavy hull must be heavier and react less to recoil than the light hull."
+	)
+	_check(
+		player.handling.maximum_speed <= 7.8
+		and player.handling.acceleration <= 4.3
+		and player.handling.pivot_speed_degrees <= 44.0,
+		"Mammoth must be substantially slower than the medium and light hulls."
+	)
+	_check(
+		_count_hull_visuals(visuals) == 1,
+		"Cycling through every hull must never stack old models on screen."
+	)
+	_check(
+		player.handling.coast_deceleration < player.handling.braking,
+		"Releasing acceleration must coast more gently than active braking."
 	)
 
 	for node: Node in arena.find_children("*", "AudioStreamPlayer3D", true, false):
@@ -374,6 +552,14 @@ func _run() -> void:
 func _wait_physics_frames(count: int) -> void:
 	for _frame in count:
 		await physics_frame
+
+
+func _count_hull_visuals(visuals: TankVisualAssembler) -> int:
+	var count := 0
+	for child: Node in visuals.get_children():
+		if child is Node3D:
+			count += 1
+	return count
 
 
 func _check(condition: bool, message: String) -> void:

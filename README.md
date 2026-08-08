@@ -1,6 +1,6 @@
 # Recoil Arena — handling, audio and graphics test
 
-Proiect Godot 4.7.1 refăcut de la zero, Windows-first, cu export web pregătit prin rendererul Compatibility. Primul milestone este limitat intenționat la condusul unui tanc arcade, o turelă independentă și Smoky hitscan cu recul și impact fizic.
+Proiect Godot 4.7.1 refăcut de la zero, Windows-first, cu export web pregătit prin rendererul Compatibility. Buildul actual testează condusul arcade, trei clase de hull și patru turete M0/M1 cu fizică, audio și efecte distincte.
 
 Modelele vizibile nu sunt primitive. `Viking M0` și `Smoky M0` sunt încărcate din asset-urile reale furnizate separat. Box-urile din scenă sunt numai collidere invizibile și geometrie de diagnostic pentru arenă.
 
@@ -12,7 +12,9 @@ Modelele vizibile nu sunt primitive. `Viking M0` și `Smoky M0` sunt încărcate
 - turelă independentă cu `Z/X` și centrare lină cu `C`;
 - camera third-person;
 - cameră third-person care urmărește yaw-ul turetei, cu zoom diagonal prin `Q/E`;
-- Smoky hitscan cu cooldown, recoil și impact în punctul lovit;
+- Smoky, Firebird, Twins și Railgun M0/M1, schimbate ciclic cu `T`;
+- Wasp, Viking și Mammoth, schimbate ciclic cu `H`;
+- Railgun cu încărcare, sunet și fascicul original;
 - răspuns vizual de suspensie la accelerație, frânare și recul;
 - sunet ambiental și motor legacy cu idle, tranziție de accelerație și moving loop;
 - collider teşit, tracțiune pe pantă și rampă accesibilă;
@@ -69,7 +71,8 @@ Rezultatul corect se termină cu `RECOIL ARENA INTEGRATION TEST PASSED`. Testul 
 | Turelă stânga / dreapta | `Z/X` |
 | Centrează tureta | `C` |
 | Cameră aproape-jos / departe-sus | `Q/E` |
-| Smoky / Firebird / Twins | `1/2/3` |
+| Schimbă turelă: Smoky / Firebird / Twins / Railgun | `T` |
+| Schimbă hull: Wasp / Viking / Mammoth | `H` |
 | Comutare M0 / M1 | `V` |
 | Trage | `Space` |
 | Resetează tancul | `R` |
@@ -132,6 +135,10 @@ Partea vizuală poate fi înlocuită fără rescrierea fizicii.
 Arena de diagnostic folosește acum trei texturi clasice locale: asfalt pentru sol, beton pentru rampă și oțel pentru obstacole. Acestea sunt copiate automat de unealta de import și aplicate prin materiale Godot cu UV repeat.
 
 Fluxul complet pentru adăugarea unei noi texturi, importul unei geometrii de hartă și construirea colliderelor este în [`docs/MAP_TEXTURE_WORKFLOW.md`](docs/MAP_TEXTURE_WORKFLOW.md). Fișierele `.tara` nu sunt texturi și nu se importă direct în Godot; ele trebuie inspectate/extrase separat, iar geometria rezultată trebuie convertită în `.glb`.
+
+## Modifică singur proiectul
+
+Ghidul practic, de la reglarea hull-ului și adăugarea turetelor până la debugging și exportul `.exe`, este în [`docs/TUTORIAL_MODIFICARE_PROIECT.md`](docs/TUTORIAL_MODIFICARE_PROIECT.md).
 
 ## Statut juridic al asset-urilor
 

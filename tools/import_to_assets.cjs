@@ -135,6 +135,7 @@ function normalizeGlb(glb, modelKind) {
   const markerNames = new Map([
     ["mount", "TurretMount"],
     ["muzzle01", "MuzzlePoint"],
+    ["muzzle04", "MuzzlePointAlternate"],
     ["fmnt", "FlagMount"],
   ]);
 
@@ -143,7 +144,7 @@ function normalizeGlb(glb, modelKind) {
       node.name = `${visualName}Root`;
       scaleRootMatrix(node);
     }
-    if (node.name === visualSourceName) {
+    if (node.name?.toLowerCase() === visualSourceName.toLowerCase()) {
       node.name = visualName;
       zeroNodeTranslation(node);
     }
@@ -217,6 +218,7 @@ async function main() {
     [path.join("Battle", "Sounds", "Engines", "LegacyTankEngineIdle.mp3"), [path.join("assets", "local_generated", "audio", "engines", "legacy_idle.mp3")]],
     [path.join("Battle", "Sounds", "Engines", "LegacyTankEngineAcceleration.mp3"), [path.join("assets", "local_generated", "audio", "engines", "legacy_acceleration.mp3")]],
     [path.join("Battle", "Sounds", "Engines", "LegacyTankEngineLoop.mp3"), [path.join("assets", "local_generated", "audio", "engines", "legacy_loop.mp3")]],
+    [path.join("Turrets", "TurretRotation.mp3"), [path.join("assets", "local_generated", "audio", "turrets", "rotation.mp3")]],
     [path.join("Battle", "Maps", "terrain", "asph1.jpg"), [path.join("assets", "local_generated", "maps", "test_arena", "asphalt.jpg")]],
     [path.join("Battle", "Maps", "terrain", "concrete_1.jpg"), [path.join("assets", "local_generated", "maps", "test_arena", "concrete.jpg")]],
     [path.join("Battle", "Maps", "terrain", "steel33.jpg"), [path.join("assets", "local_generated", "maps", "test_arena", "steel.jpg")]],
@@ -243,7 +245,28 @@ async function main() {
     normalizedTurret
   );
 
-  for (const weapon of ["smoky", "firebird", "twins"]) {
+  for (const hull of ["wasp", "mamoth"]) {
+    const variant = hull === "mamoth" ? "mammoth_m0" : `${hull}_m0`;
+    const sourceFolder = path.join("Hulls", hull, "m0");
+    const modelSource = copyPreservingSource(
+      sourceRoot, projectRoot, path.join(sourceFolder, "hull.3ds")
+    );
+    for (const filename of ["details.png", "lightmap.jpg"]) {
+      copyPreservingSource(sourceRoot, projectRoot, path.join(sourceFolder, filename), [
+        path.join("assets", "local_generated", "hulls", variant, filename),
+      ]);
+    }
+    copyPreservingSource(sourceRoot, projectRoot, path.join("Inventory", "Paints", "green", "image.jpg"), [
+      path.join("assets", "local_generated", "hulls", variant, "paint.jpg"),
+    ]);
+    writeRuntimeModel(
+      projectRoot,
+      path.join("assets", "local_generated", "hulls", variant, "hull.glb"),
+      normalizeGlb(convertModel(assimp, modelSource), "hull")
+    );
+  }
+
+  for (const weapon of ["smoky", "firebird", "twins", "railgun"]) {
     for (const modification of [0, 1]) {
       if (weapon === "smoky" && modification === 0) continue;
       const variant = `${weapon}_m${modification}`;
@@ -259,7 +282,10 @@ async function main() {
       copyPreservingSource(sourceRoot, projectRoot, path.join("Inventory", "Paints", "green", "image.jpg"), [
         path.join("assets", "local_generated", "turrets", variant, "paint.jpg"),
       ]);
-      for (const filename of ["shot.png", "fire.png", "fireball.png", "explosion.png", "charge.png"]) {
+      for (const filename of [
+        "shot.png", "fire.png", "fireball.png", "explosion.png", "charge.png",
+        "charge_part1.png", "charge_part2.png", "charge_part3.png", "railgun.png",
+      ]) {
         const optionalSource = path.join(sourceRoot, sourceFolder, filename);
         if (fs.existsSync(optionalSource)) {
           copyPreservingSource(sourceRoot, projectRoot, path.join(sourceFolder, filename), [
@@ -267,7 +293,13 @@ async function main() {
           ]);
         }
       }
-      const soundName = weapon === "firebird" ? "flamethrower.mp3" : weapon === "twins" ? "plazma_shot.mp3" : "smoky_shot.mp3";
+      const soundName = weapon === "firebird"
+        ? "flamethrower.mp3"
+        : weapon === "twins"
+          ? "plazma_shot.mp3"
+          : weapon === "railgun"
+            ? "railgun.mp3"
+            : "smoky_shot.mp3";
       copyPreservingSource(sourceRoot, projectRoot, path.join("Turrets", weapon, soundName), [
         path.join("assets", "local_generated", "turrets", variant, soundName),
       ]);

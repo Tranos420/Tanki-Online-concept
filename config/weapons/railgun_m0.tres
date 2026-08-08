@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="WeaponProfile" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/weapons/weapon_profile.gd" id="1"]
+[resource]
+script = ExtResource("1")
+damage = 115.0
+reload_time = 3.6
+range_m = 165.0
+requires_charge = true
+charge_time = 1.05
+impact_impulse = 6900.0
+recoil_impulse = 1120.0
+recoil_angular_multiplier = 1.45
+muzzle_flash_texture_path = "res://assets/local_generated/turrets/railgun_m0/charge_part1.png"
+muzzle_pixel_size = 0.010
+muzzle_tint = Color(0.72, 0.92, 1, 1)
+beam_texture_path = "res://assets/local_generated/turrets/railgun_m0/railgun.png"
+beam_pixel_size = 0.012
+beam_tint = Color(0.62, 0.88, 1, 1)
+shot_sound_path = "res://assets/local_generated/turrets/railgun_m0/railgun.mp3"
+shot_volume_db = -3.0
+audible_distance_m = 140.0

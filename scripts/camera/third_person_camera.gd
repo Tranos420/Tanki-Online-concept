@@ -9,7 +9,10 @@ extends Node3D
 @export_range(3.0, 20.0, 0.1) var minimum_distance: float = 5.8
 @export_range(3.0, 20.0, 0.1) var maximum_distance: float = 11.0
 @export_range(0.1, 10.0, 0.1) var zoom_speed: float = 3.2
-@export_range(0.1, 2.0, 0.01) var orbit_height_ratio: float = 0.48
+@export_range(0.0, 10.0, 0.1) var close_height: float = 2.7
+@export_range(0.0, 10.0, 0.1) var far_height: float = 3.7
+@export_range(-2.0, 2.0, 0.05) var close_look_offset: float = -0.35
+@export_range(-2.0, 2.0, 0.05) var far_look_offset: float = 1.35
 @export_range(0.1, 30.0, 0.1) var follow_sharpness: float = 9.0
 @export_range(0.05, 2.0, 0.05) var collision_margin: float = 0.35
 
@@ -47,14 +50,24 @@ func _physics_process(delta: float) -> void:
 		maximum_distance
 	)
 	distance = move_toward(distance, _target_distance, zoom_speed * delta * 1.4)
-	height = distance * orbit_height_ratio
+	var zoom_ratio := inverse_lerp(minimum_distance, maximum_distance, distance)
+	# The close view moves down but looks more steeply toward the hull. The far
+	# view rises while flattening toward the horizon, matching Tanki's orbit.
+	height = lerpf(close_height, far_height, zoom_ratio)
 
-	var look_target := _target.global_position
+	var look_target := _get_look_target()
 	var desired_position := _get_desired_position()
 	desired_position = _resolve_camera_collision(look_target, desired_position)
 	var follow_weight := 1.0 - exp(-follow_sharpness * delta)
 	global_position = global_position.lerp(desired_position, follow_weight)
 	look_at(look_target, Vector3.UP)
+
+
+func _get_look_target() -> Vector3:
+	var zoom_ratio := inverse_lerp(minimum_distance, maximum_distance, distance)
+	return _target.global_position + Vector3.UP * lerpf(
+		close_look_offset, far_look_offset, zoom_ratio
+	)
 
 
 func _get_desired_position() -> Vector3:

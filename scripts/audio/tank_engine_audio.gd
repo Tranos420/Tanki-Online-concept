@@ -6,7 +6,7 @@ extends Node3D
 @export_file("*.mp3", "*.wav", "*.ogg") var idle_sound_path: String
 @export_file("*.mp3", "*.wav", "*.ogg") var acceleration_sound_path: String
 @export_file("*.mp3", "*.wav", "*.ogg") var moving_loop_path: String
-@export_range(-40.0, 6.0, 0.1) var idle_volume_db: float = -8.0
+@export_range(-40.0, 18.0, 0.1) var idle_volume_db: float = 12.0
 @export_range(-40.0, 6.0, 0.1) var moving_volume_db: float = -5.0
 @export_range(1.0, 150.0, 1.0) var audible_distance_m: float = 60.0
 
@@ -49,7 +49,9 @@ func _physics_process(delta: float) -> void:
 		acceleration_player.stop()
 	_previous_throttle = throttle
 
-	var idle_target := lerpf(idle_volume_db, -29.0, effort)
+	# The legacy idle sample is mastered about 16 dB quieter than the movement
+	# loop. Keep it audible at rest and let it remain underneath low-speed motion.
+	var idle_target := lerpf(idle_volume_db, -15.0, effort)
 	var moving_target := lerpf(-36.0, moving_volume_db, effort)
 	idle_player.volume_db = move_toward(idle_player.volume_db, idle_target, delta * 22.0)
 	moving_player.volume_db = move_toward(

@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="TankHandlingProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/tanks/tank_handling_profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+hull_id = "mammoth"
+display_name = "Mammoth / Heavy"
+mass_kg = 2300.0
+center_of_mass = Vector3(0, 0.34, 0.14)
+collider_scale = Vector3(1.12, 1.05, 1.13)
+acceleration = 4.3
+reverse_acceleration = 3.8
+maximum_speed = 7.8
+reverse_speed = 4.6
+braking = 9.0
+coast_deceleration = 3.8
+passive_ground_deceleration = 6.5
+passive_push_deceleration = 0.45
+push_force_multiplier = 1.95
+input_responsiveness = 4.2
+drive_force_application_depth = 0.60
+slope_traction_multiplier = 1.30
+turn_speed_degrees = 48.0
+moving_turn_speed_degrees = 40.0
+pivot_speed_degrees = 44.0
+moving_track_mix = 0.50
+angular_responsiveness = 6.0
+maximum_yaw_acceleration = 9.0
+turn_inertia_factor = 7.2
+steering_fade_in = 7.2
+steering_fade_out = 13.0
+traction = 1.48
+lateral_grip = 9.6
+maximum_lateral_acceleration = 23.0
+steering_drift = 0.16
+roll_pitch_damping = 2.8
+upright_spring = 18.0
+air_control = 0.0
+acceleration_pitch_response = 0.25
+maximum_visual_pitch_degrees = 3.8
+recoil_visual_response = 0.62

@@ -8,6 +8,17 @@ var impact_impulse: float
 var damage: float
 var owner_body: RigidBody3D
 var radius: float
+var visual_texture: Texture2D
+var visual_frames: int = 1
+var visual_fps: float = 30.0
+var start_tint: Color = Color.WHITE
+var end_tint: Color = Color.WHITE
+var impact_texture: Texture2D
+var impact_frames: int = 10
+var impact_fps: float = 35.0
+var impact_pixel_size: float = 0.009
+var _age: float = 0.0
+var _sprite: Sprite3D
 
 
 func configure(
@@ -17,7 +28,16 @@ func configure(
 	impulse: float,
 	shot_damage: float,
 	body: RigidBody3D,
-	projectile_radius: float
+	projectile_radius: float,
+	shot_texture: Texture2D,
+	shot_frames: int,
+	shot_fps: float,
+	shot_start_tint: Color,
+	shot_end_tint: Color,
+	explosion_texture: Texture2D,
+	explosion_frames: int,
+	explosion_fps: float,
+	explosion_pixel_size: float
 ) -> void:
 	direction = shot_direction.normalized()
 	speed = shot_speed
@@ -26,21 +46,32 @@ func configure(
 	damage = shot_damage
 	owner_body = body
 	radius = projectile_radius
-	var mesh_instance := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = radius
-	sphere.height = radius * 2.0
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.2, 0.8, 1.0, 1.0)
-	material.emission_enabled = true
-	material.emission = Color(0.05, 0.55, 1.0, 1.0)
-	material.emission_energy_multiplier = 4.0
-	sphere.material = material
-	mesh_instance.mesh = sphere
-	add_child(mesh_instance)
+	visual_texture = shot_texture
+	visual_frames = maxi(shot_frames, 1)
+	visual_fps = shot_fps
+	start_tint = shot_start_tint
+	end_tint = shot_end_tint
+	impact_texture = explosion_texture
+	impact_frames = explosion_frames
+	impact_fps = explosion_fps
+	impact_pixel_size = explosion_pixel_size
+	_sprite = Sprite3D.new()
+	_sprite.texture = visual_texture
+	_sprite.hframes = visual_frames
+	_sprite.pixel_size = radius * 0.0105
+	_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_sprite.double_sided = true
+	_sprite.shaded = false
+	_sprite.transparent = true
+	add_child(_sprite)
 
 
 func _physics_process(delta: float) -> void:
+	_age += delta
+	if _sprite != null:
+		_sprite.frame = floori(_age * visual_fps) % visual_frames
+		var color_ratio := clampf(_age / 0.16, 0.0, 1.0)
+		_sprite.modulate = start_tint.lerp(end_tint, color_ratio)
 	var travel := minf(speed * delta, remaining_range)
 	var from := global_position
 	var to := from + direction * travel
@@ -58,9 +89,22 @@ func _physics_process(delta: float) -> void:
 			)
 		if collider != null and collider.has_method("apply_damage"):
 			collider.call("apply_damage", damage, owner_body)
+		_spawn_impact(hit_position)
 		queue_free()
 		return
 	global_position = to
 	remaining_range -= travel
 	if remaining_range <= 0.0:
 		queue_free()
+
+
+func _spawn_impact(position: Vector3) -> void:
+	if impact_texture == null:
+		return
+	var effect := ImpactFlipbook.new()
+	effect.configure(
+		impact_texture, impact_frames, impact_fps, impact_pixel_size, end_tint
+	)
+	var parent := get_tree().current_scene if get_tree().current_scene != null else get_tree().root
+	parent.add_child(effect)
+	effect.global_position = position

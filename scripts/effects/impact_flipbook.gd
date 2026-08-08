@@ -12,7 +12,8 @@ func configure(
 	flipbook_texture: Texture2D,
 	frame_count: int,
 	frames_per_second: float,
-	frame_pixel_size: float
+	frame_pixel_size: float,
+	tint: Color = Color.WHITE
 ) -> void:
 	texture = flipbook_texture
 	_frame_count = maxi(frame_count, 1)
@@ -25,6 +26,7 @@ func configure(
 	double_sided = true
 	shaded = false
 	transparent = true
+	modulate = tint
 
 
 func _process(delta: float) -> void:

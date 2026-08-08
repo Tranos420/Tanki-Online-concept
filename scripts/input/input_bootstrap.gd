@@ -15,9 +15,8 @@ const KEY_BINDINGS: Dictionary = {
 	&"toggle_graphics": [KEY_F2],
 	&"camera_down": [KEY_Q],
 	&"camera_up": [KEY_E],
-	&"weapon_smoky": [KEY_1],
-	&"weapon_firebird": [KEY_2],
-	&"weapon_twins": [KEY_3],
+	&"cycle_weapon": [KEY_T],
+	&"cycle_hull": [KEY_H],
 	&"toggle_weapon_modification": [KEY_V],
 }
 
