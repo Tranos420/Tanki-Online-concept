@@ -1,126 +1,183 @@
-# Recoil Arena — handling, audio and graphics test
+# Recoil Arena — handling, audio, and graphics test
 
-Proiect Godot 4.7.1 refăcut de la zero, Windows-first, cu export web pregătit prin rendererul Compatibility. Buildul actual testează condusul arcade, trei clase de hull și patru turete M0/M1 cu fizică, audio și efecte distincte.
+Godot 4.7.1 project rebuilt from scratch, Windows-first, with web export prepared through the Compatibility renderer.
 
-Modelele vizibile nu sunt primitive. `Viking M0` și `Smoky M0` sunt încărcate din asset-urile reale furnizate separat. Box-urile din scenă sunt numai collidere invizibile și geometrie de diagnostic pentru arenă.
+The first milestone is intentionally focused on arcade tank driving, independent turret control, multiple hulls and turrets, weapon testing, recoil, physical impact, camera behavior, and physics tuning.
 
-## Ce funcționează în acest build
+The visible tank models are not primitives. Hulls and turrets such as `Viking`, `Wasp`, `Mammoth`, `Smoky`, `Firebird`, `Twins`, and `Railgun` are loaded from the actual assets provided separately.
 
-- controller diferențial cu target velocity și target angular velocity;
-- mers și viraj simultan cu `W/S/A/D` sau săgeți;
-- pivotare pe loc;
-- turelă independentă cu `Z/X` și centrare lină cu `C`;
-- camera third-person;
-- cameră third-person care urmărește yaw-ul turetei, cu zoom diagonal prin `Q/E`;
-- Smoky, Firebird, Twins și Railgun M0/M1, schimbate ciclic cu `T`;
-- Wasp, Viking și Mammoth, schimbate ciclic cu `H`;
-- Railgun cu încărcare, sunet și fascicul original;
-- răspuns vizual de suspensie la accelerație, frânare și recul;
-- sunet ambiental și motor legacy cu idle, tranziție de accelerație și moving loop;
-- collider teşit, tracțiune pe pantă și rampă accesibilă;
-- arenă texturată cu asfalt, beton și oțel;
-- panou de grafică Tanki-style cu nouă opțiuni funcționale, deschis cu `F2`;
-- efect de impact redat din spritesheet-ul original frame-by-frame;
-- țintă Viking dinamică pentru testarea împingerii;
-- resetare cu `R`;
-- HUD și collidere de diagnostic cu `F3`;
-- profilul data-driven `classic_tanki`.
+The boxes and diagnostic geometry visible in the test arenas are used only for collision testing, physics diagnostics, ramps, and obstacles.
 
-## Cerințe
+## What works in this build
 
-1. Windows 10/11 pe 64 de biți.
-2. Godot 4.7.1 Standard, fără .NET.
-3. Pentru regenerarea modelelor din `.3ds`: Node.js 22+ și repository-ul `TO-Assets` descărcat local.
+* differential controller with target velocity and target angular velocity;
+* simultaneous driving and turning with `W/S/A/D` or the arrow keys;
+* pivot turning in place;
+* independent turret control with `Z/X`;
+* smooth turret centering with `C`;
+* third-person camera;
+* third-person camera that follows turret yaw;
+* diagonal camera zoom using `Q/E`, moving between a near-low and far-high camera position;
+* Smoky, Firebird, Twins, and Railgun turrets;
+* turret switching with `T`;
+* Wasp, Viking, and Mammoth hulls;
+* hull switching with `H`;
+* M0 / M1 model switching with `V`;
+* Smoky hitscan with cooldown, recoil, and impact at the exact hit point;
+* Railgun charge sequence, original sound, and beam effect;
+* physical recoil and weapon impact;
+* visual suspension response during acceleration, braking, and recoil;
+* legacy ambient and engine audio with idle, acceleration transition, and moving loop;
+* beveled hull collider;
+* improved slope traction;
+* accessible ramps for physics testing;
+* textured arena using asphalt, concrete, and steel;
+* Tanki-style graphics panel with nine functional options, opened with `F2`;
+* impact effects rendered frame-by-frame from the original spritesheet;
+* dynamic Viking target for push-force testing;
+* tank reset with `R`;
+* HUD and diagnostic colliders with `F3`;
+* data-driven `classic_tanki` physics profile.
 
-Descarcă Godot 4.7.1 Standard pentru Windows, extrage arhiva și deschide `project.godot`. Nu există instalare și nu este necesar Visual Studio.
+## Requirements
 
-## Pornire rapidă
+1. Windows 10/11, 64-bit.
+2. Godot 4.7.1 Standard, without .NET.
+3. Node.js 22+ if you want to regenerate models from `.3ds`.
+4. A local copy of the `TO-Assets` repository if you want to regenerate the original Tanki assets.
 
-Dacă arhiva conține `build/windows/RecoilArena.exe`, aceea este varianta Windows exportată și pornește direct prin dublu-click. Windows SmartScreen poate afișa un avertisment deoarece prototipul nu este semnat digital.
+Download Godot 4.7.1 Standard for Windows, extract the archive, and open:
 
-Pentru dezvoltare și reglarea fizicii, deschide proiectul în editorul Godot:
+```text
+project.godot
+```
 
-Din Command Prompt, în folderul proiectului:
+No installation is required and Visual Studio is not needed.
+
+## Quick start
+
+If the project contains:
+
+```text
+build/windows/RecoilArena.exe
+```
+
+that is the exported Windows version and can be launched directly.
+
+Windows SmartScreen may display a warning because the prototype is not digitally signed.
+
+For development and physics tuning, open the project in the Godot editor.
+
+From Command Prompt, inside the project folder:
 
 ```bat
 "C:\Tools\Godot\Godot_v4.7.1-stable_win64.exe" --editor --path .
 ```
 
-În editor apasă `F6`/`F5`, apoi confirmă importul inițial al asset-urilor. Prima importare poate dura câteva secunde.
+In the editor, press `F6` or `F5`.
 
-Poți porni direct jocul astfel:
+On the first launch, Godot may need to import the project assets.
+
+You can also launch the game directly without opening the editor:
 
 ```bat
 "C:\Tools\Godot\Godot_v4.7.1-stable_win64.exe" --path .
 ```
 
-Testul automat al milestone-ului se rulează astfel:
+## Automated integration test
+
+The automated milestone test can be run with:
 
 ```bat
 "C:\Tools\Godot\Godot_v4.7.1-stable_win64.exe" --headless --path . --script res://tests/integration_test.gd
 ```
 
-Rezultatul corect se termină cu `RECOIL ARENA INTEGRATION TEST PASSED`. Testul verifică modelele reale, contactul cu solul, mersul, pivotarea, comenzile simultane înainte/înapoi, tureta, centrarea, raycast-ul Smoky, impulsul și rotația produsă de o lovitură laterală.
+A successful result ends with:
 
-## Controale
+```text
+RECOIL ARENA INTEGRATION TEST PASSED
+```
 
-| Acțiune | Taste |
-|---|---|
-| Înainte / înapoi | `W/S` sau `↑/↓` |
-| Hull stânga / dreapta | `A/D` sau `←/→` |
-| Turelă stânga / dreapta | `Z/X` |
-| Centrează tureta | `C` |
-| Cameră aproape-jos / departe-sus | `Q/E` |
-| Schimbă turelă: Smoky / Firebird / Twins / Railgun | `T` |
-| Schimbă hull: Wasp / Viking / Mammoth | `H` |
-| Comutare M0 / M1 | `V` |
-| Trage | `Space` |
-| Resetează tancul | `R` |
-| Setări grafice | `F2` |
-| Diagnostic | `F3` |
+The integration test verifies important systems such as:
 
-## Regenerarea asset-urilor locale
+* real tank models;
+* ground contact;
+* forward and backward movement;
+* pivot turning;
+* simultaneous movement and steering;
+* turret rotation;
+* turret centering;
+* Smoky raycast behavior;
+* impulse force;
+* tank rotation caused by lateral hits.
 
-Asset-urile neverificate juridic nu se comit în Git. Pentru a le genera din copia ta locală `TO-Assets`:
+## Controls
+
+| Action                                            | Keys           |
+| ------------------------------------------------- | -------------- |
+| Forward / backward                                | `W/S` or `↑/↓` |
+| Hull left / right                                 | `A/D` or `←/→` |
+| Turret left / right                               | `Z/X`          |
+| Center turret                                     | `C`            |
+| Camera near-low / far-high                        | `Q/E`          |
+| Switch turret: Smoky / Firebird / Twins / Railgun | `T`            |
+| Switch hull: Wasp / Viking / Mammoth              | `H`            |
+| Switch M0 / M1                                    | `V`            |
+| Fire                                              | `Space`        |
+| Reset tank                                        | `R`            |
+| Graphics settings                                 | `F2`           |
+| Diagnostics                                       | `F3`           |
+
+## Regenerating local assets
+
+Assets with unverified licensing status are not committed to Git.
+
+To generate them from your own local copy of `TO-Assets`:
 
 ```bat
 cd tools
 npm.cmd install
-node import_to_assets.cjs --source "C:\cale\catre\TO-Assets" --project ".."
+node import_to_assets.cjs --source "C:\path\to\TO-Assets" --project ".."
 cd ..
 ```
 
-`npm.cmd` este intenționat folosit în loc de `npm`, pentru a evita eroarea PowerShell `running scripts is disabled on this system`.
+`npm.cmd` is intentionally used instead of `npm` to avoid the PowerShell error:
 
-Unealta:
+```text
+running scripts is disabled on this system
+```
 
-- copiază separat fișierele originale folosite;
-- convertește `.3ds` în `.glb`;
-- normalizează scara la metri;
-- păstrează conversia de axe Z-up → Y-up;
-- elimină offseturile mari ale modelelor vechi;
-- transformă `mount` și `muzzle01` în markere invizibile;
-- nu modifică sursa `TO-Assets`.
+The import tool:
 
-## Unde se reglează condusul
+* copies the original files required by the project;
+* converts `.3ds` files to `.glb`;
+* normalizes scale to meters;
+* preserves the Z-up → Y-up axis conversion;
+* removes large offsets from legacy models;
+* converts `mount` and `muzzle01` objects into invisible markers;
+* does not modify the source `TO-Assets` repository.
 
-Toate valorile principale sunt în:
+## Where to tune the driving
+
+The main tank physics and handling values are located in:
 
 ```text
 config/tanks/classic_tanki.tres
 ```
 
-Nu modifica direct controllerul pentru reglaje obișnuite. Ajustează profilul și testează separat accelerația, virajul, frânarea, stabilitatea, senzația de greutate, reculul și coliziunile.
+For normal physics tuning, modify the profile instead of rewriting the controller.
 
-## Structura tancului
+This allows acceleration, braking, steering, stability, mass feel, recoil, collisions, and other characteristics to be adjusted independently.
+
+## Tank structure
 
 ```text
 TankRoot (RigidBody3D)
 ├── HullCollider
 ├── TankVisuals
-│   └── HullVisual (asset real, încărcat la runtime)
+│   └── HullVisual (real asset, loaded at runtime)
 ├── TurretPivot
-│   ├── TurretVisual (asset real, încărcat la runtime)
+│   ├── TurretVisual (real asset, loaded at runtime)
 │   ├── MuzzlePoint
 │   └── Weapon
 ├── CameraPivot
@@ -128,18 +185,68 @@ TankRoot (RigidBody3D)
 └── DebugVisuals
 ```
 
-Partea vizuală poate fi înlocuită fără rescrierea fizicii.
+The visual layer can be replaced or extended without rewriting the core physics system.
 
-## Texturile primei hărți
+## Map textures
 
-Arena de diagnostic folosește acum trei texturi clasice locale: asfalt pentru sol, beton pentru rampă și oțel pentru obstacole. Acestea sunt copiate automat de unealta de import și aplicate prin materiale Godot cu UV repeat.
+The diagnostic arena currently uses three local classic textures:
 
-Fluxul complet pentru adăugarea unei noi texturi, importul unei geometrii de hartă și construirea colliderelor este în [`docs/MAP_TEXTURE_WORKFLOW.md`](docs/MAP_TEXTURE_WORKFLOW.md). Fișierele `.tara` nu sunt texturi și nu se importă direct în Godot; ele trebuie inspectate/extrase separat, iar geometria rezultată trebuie convertită în `.glb`.
+* asphalt for the ground;
+* concrete for ramps;
+* steel for obstacles.
 
-## Modifică singur proiectul
+These textures are copied automatically by the asset import tool and applied through Godot materials using UV repeat.
 
-Ghidul practic, de la reglarea hull-ului și adăugarea turetelor până la debugging și exportul `.exe`, este în [`docs/TUTORIAL_MODIFICARE_PROIECT.md`](docs/TUTORIAL_MODIFICARE_PROIECT.md).
+The complete workflow for:
 
-## Statut juridic al asset-urilor
+* adding new textures;
+* importing map geometry;
+* creating collision geometry;
+* configuring materials;
 
-Codul acestui prototip este scris de la zero. Asset-urile Tanki din `TO-Assets` au statut de licență neconfirmat și sunt incluse numai pentru prototip local privat. Nu le urca în repository și nu distribui buildul până la obținerea unei permisiuni clare sau înlocuirea lor. Vezi `THIRD_PARTY_NOTICES.md` și `docs/ASSET_REGISTRY.md`.
+is documented in:
+
+```text
+docs/MAP_TEXTURE_WORKFLOW.md
+```
+
+`.tara` files are not textures and cannot be imported directly into Godot.
+
+They must first be inspected or extracted separately. Any resulting geometry that needs to be used in Godot should then be converted to a supported format such as `.glb`.
+
+## Modifying the project yourself
+
+A practical guide covering the project structure and common modifications is available at:
+
+```text
+docs/TUTORIAL_MODIFICARE_PROIECT.md
+```
+
+It covers topics such as:
+
+* tuning hull physics;
+* modifying acceleration and top speed;
+* adjusting rotation behavior;
+* adding or changing hulls;
+* adding or changing turrets;
+* configuring weapons;
+* changing sounds;
+* modifying camera behavior;
+* debugging the project;
+* working with Godot scenes and scripts;
+* exporting the Windows `.exe`.
+
+## Legal status of the assets
+
+The code for this prototype was written from scratch.
+
+The Tanki assets obtained from `TO-Assets` currently have an unconfirmed licensing status and are used only for private local prototyping.
+
+Do not upload those assets to the repository and do not distribute builds containing them until clear permission has been obtained or the assets have been replaced with assets that can legally be distributed.
+
+See:
+
+```text
+THIRD_PARTY_NOTICES.md
+docs/ASSET_REGISTRY.md
+```
