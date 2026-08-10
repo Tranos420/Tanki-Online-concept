@@ -45,6 +45,10 @@ func _apply_setting(setting: StringName, enabled: bool) -> void:
 		&"dynamic_lighting":
 			if _sun != null:
 				_sun.visible = enabled
+		&"light_from_tank":
+			for light: Node in get_tree().get_nodes_in_group(&"dynamic_weapon_lights"):
+				if light is Light3D:
+					(light as Light3D).visible = enabled
 		&"shadow_under_tank":
 			for node: Node in get_tree().get_nodes_in_group(&"tank_shadows"):
 				if node.has_method("set_quality_enabled"):

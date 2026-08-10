@@ -14,9 +14,23 @@ var spread_degrees: float = 30.0
 
 var _spawn_budget: float = 0.0
 var _particles: Array[Dictionary] = []
+var _flame_light: OmniLight3D
+
+
+func _ready() -> void:
+	_flame_light = OmniLight3D.new()
+	_flame_light.name = "FireStreamLight"
+	_flame_light.position = Vector3(0.0, 0.0, -2.3)
+	_flame_light.light_color = Color(1.0, 0.29, 0.055)
+	_flame_light.light_energy = 0.0
+	_flame_light.omni_range = 6.8
+	_flame_light.shadow_enabled = false
+	add_child(_flame_light)
+	_flame_light.add_to_group(&"dynamic_weapon_lights")
 
 
 func _process(delta: float) -> void:
+	_update_flame_light(delta)
 	if emitting and texture != null:
 		_spawn_budget += delta * particles_per_second
 		while _spawn_budget >= 1.0:
@@ -54,8 +68,8 @@ func _spawn_particle() -> void:
 		"velocity": world_direction * particle_speed * randf_range(0.82, 1.12),
 		"age": 0.0,
 		"lifetime": particle_lifetime * randf_range(0.82, 1.18),
-		"start_scale": randf_range(0.26, 0.40),
-		"end_scale": randf_range(1.65, 1.95),
+		"start_scale": randf_range(0.18, 0.28),
+		"end_scale": randf_range(0.86, 1.06),
 	})
 
 
@@ -74,13 +88,25 @@ func _update_particles(delta: float) -> void:
 			continue
 		sprite.global_position += (particle["velocity"] as Vector3) * delta
 		sprite.frame = mini(floori(ratio * frame_count), frame_count - 1)
-		var alpha := smoothstep(1.0, 0.55, ratio)
-		sprite.modulate = Color(1.0, 0.82, 0.48, alpha)
+		var alpha := 1.0 - smoothstep(0.52, 1.0, ratio)
+		sprite.modulate = Color(1.0, 0.68, 0.32, alpha * 0.88)
 		var growth := smoothstep(0.0, 0.48, ratio)
 		var size := lerpf(
 			float(particle["start_scale"]), float(particle["end_scale"]), growth
 		)
 		sprite.scale = Vector3.ONE * size
+
+
+func _update_flame_light(delta: float) -> void:
+	if _flame_light == null:
+		return
+	var setting_enabled := true
+	if has_node("/root/GraphicsSettings"):
+		setting_enabled = get_node("/root/GraphicsSettings").is_enabled(&"light_from_tank")
+	var target_energy := 1.10 if emitting and setting_enabled else 0.0
+	_flame_light.light_energy = move_toward(
+		_flame_light.light_energy, target_energy, delta * 8.0
+	)
 
 
 func _exit_tree() -> void:

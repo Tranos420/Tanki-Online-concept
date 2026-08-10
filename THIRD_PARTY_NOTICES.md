@@ -3,7 +3,7 @@
 ## Tanki Online asset samples
 
 - Source repository: `https://github.com/terminal-cs/TO-Assets`
-- Files used by the local prototype: Viking M0 model/textures, Smoky M0 model/textures/effects/sounds, green paint sample, legacy battle ambience/engine audio, and three test-arena terrain textures.
+- Files used by the local prototype: M0/M1 hull and weapon model/texture samples, weapon effects/sounds, power-up box and parachute textures, tank-destruction flipbooks/sound, paint samples, legacy battle ambience/engine audio, and test-arena terrain textures.
 - Copyright owner: not established by the repository.
 - License: no authoritative redistribution license was found in the supplied repository.
 - Allowed project status: private local prototype only, pending written permission or replacement.
@@ -13,7 +13,7 @@ The source files and generated runtime files are intentionally excluded by `.git
 
 ## Godot Engine
 
-Godot Engine is distributed under the MIT license. Engine binaries are not bundled in this project archive.
+Godot Engine is distributed under the MIT license. The Windows export contains the Godot runtime; the editor is not bundled.
 
 ## AssimpJS
 

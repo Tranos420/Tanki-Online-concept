@@ -41,7 +41,11 @@ func _apply_loadout() -> void:
 	if not ResourceLoader.exists(profile_path):
 		push_warning("Weapon profile missing: %s" % profile_path)
 		return
-	weapon.set_profile(load(profile_path) as WeaponProfile)
+	var new_profile := load(profile_path) as WeaponProfile
+	weapon.set_profile(new_profile)
+	var turret := weapon.get_parent() as TurretController
+	if turret != null and new_profile != null:
+		turret.rotation_speed_degrees = new_profile.turret_rotation_speed_degrees
 	visuals.replace_turret(
 		base + "turret.glb",
 		base + "details.png",

@@ -14,6 +14,9 @@ extends Node3D
 
 var last_input: float = 0.0
 var _rotation_audio: AudioStreamPlayer3D
+var ai_target: Node3D
+var ai_target_point: Vector3 = Vector3.ZERO
+var ai_has_target: bool = false
 
 
 func _ready() -> void:
@@ -32,8 +35,17 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	var owner_tank := get_parent().get_parent() as TankController
+	if owner_tank != null and not owner_tank.is_alive:
+		last_input = 0.0
+		ai_has_target = false
+		_update_rotation_audio(delta, false)
+		return
 	if not player_control:
 		last_input = 0.0
+		if ai_has_target:
+			_aim_at_world_point(ai_target_point, delta)
+		_update_rotation_audio(delta, ai_has_target)
 		return
 
 	last_input = Input.get_axis(&"turret_left", &"turret_right")
@@ -73,6 +85,28 @@ func _update_rotation_audio(delta: float, rotating: bool) -> void:
 
 func get_relative_angle_degrees() -> float:
 	return rad_to_deg(rotation.y)
+
+
+func set_ai_aim(point: Vector3, active: bool = true) -> void:
+	ai_target_point = point
+	ai_has_target = active
+
+
+func _aim_at_world_point(point: Vector3, delta: float) -> void:
+	var parent_3d := get_parent_node_3d()
+	if parent_3d == null:
+		return
+	var local_direction := parent_3d.global_basis.inverse() * (point - global_position)
+	if local_direction.length_squared() < 0.001:
+		return
+	var desired_yaw := atan2(-local_direction.x, -local_direction.z)
+	rotation.y = _move_toward_angle(
+		rotation.y,
+		desired_yaw,
+		deg_to_rad(rotation_speed_degrees) * delta
+	)
+	rotation.x = 0.0
+	rotation.z = 0.0
 
 
 func _move_toward_angle(from: float, to: float, maximum_delta: float) -> float:

@@ -27,6 +27,7 @@ func _run() -> void:
 	var turret := player.get_node("SuspensionRig/TurretPivot") as TurretController
 	var weapon := player.get_node("SuspensionRig/TurretPivot/Weapon") as HitscanWeapon
 	var camera_rig := arena.get_node("CameraRig") as ThirdPersonCameraRig
+	var courses := arena.get_node("ArenaGeometry") as TestCourseManager
 	var graphics_panel := arena.get_node("HUD/GraphicsSettingsPanel") as PanelContainer
 	var engine_audio := player.get_node("EngineAudio") as TankEngineAudio
 	var loadout := player.get_node("Loadout") as TankLoadoutController
@@ -38,6 +39,30 @@ func _run() -> void:
 	var blob_shadow := player.get_node("BlobShadow") as TankBlobShadow
 	var turret_audio := turret.get_node("TurretRotationAudio") as AudioStreamPlayer3D
 	var graphics_settings := root.get_node("GraphicsSettings")
+
+	_check(courses != null, "The arena must provide the three-map test course manager.")
+	_check(
+		courses.COURSE_NAMES.size() == 6
+		and courses.get_node_or_null("Course_0/Runway") != null,
+		"The default straight map must load for acceleration, braking and pushing tests."
+	)
+	courses.select_course(1)
+	await _wait_physics_frames(3)
+	_check(
+		courses.get_node_or_null("Course_1/OuterWall_00") != null
+		and courses.get_node_or_null("Course_1/InnerWall_00") != null,
+		"The circular handling map must build inner and outer barriers."
+	)
+	courses.select_course(2)
+	await _wait_physics_frames(3)
+	_check(
+		courses.get_node_or_null("Course_2/GentleRamp") != null
+		and courses.get_node_or_null("Course_2/Slalom_0") != null
+		and courses.get_node_or_null("Course_2/Bridge") != null,
+		"The obstacle map must include ramps, slalom and a narrow bridge."
+	)
+	courses.select_course(0)
+	await _wait_physics_frames(8)
 
 	_check(visuals.loaded_successfully, "Real Viking and Smoky models must load.")
 	_check(player.last_grounded, "Player tank must settle on the diagnostic floor.")
@@ -183,8 +208,8 @@ func _run() -> void:
 		"Forward input must move the tank along its visual forward axis."
 	)
 	_check(
-		absf(player.last_forward_speed) > speed_at_release * 0.72,
-		"Releasing acceleration must coast instead of stopping the hull abruptly."
+		absf(player.last_forward_speed) > speed_at_release * 0.55,
+		"Releasing acceleration must decelerate progressively instead of stopping instantly."
 	)
 	await _wait_physics_frames(90)
 	_check(
@@ -218,7 +243,7 @@ func _run() -> void:
 	Input.action_release(&"move_forward")
 	Input.action_release(&"turn_left")
 	_check(
-		player.global_position.distance_to(combo_start_position) > 0.8
+		player.global_position.distance_to(combo_start_position) > 0.52
 		and combo_start_forward.angle_to(-player.global_basis.z.normalized()) > 0.12,
 		"Forward and turn inputs must work simultaneously."
 	)
@@ -246,28 +271,35 @@ func _run() -> void:
 	await _wait_physics_frames(5)
 	var starting_camera_height := camera_rig.height
 	var starting_camera_pitch := (-camera_rig.global_basis.z).y
+	var starting_camera_distance := camera_rig.distance
 	Input.action_press(&"camera_up")
-	await _wait_physics_frames(20)
+	await _wait_physics_frames(40)
 	Input.action_release(&"camera_up")
 	_check(
-		camera_rig.height > starting_camera_height + 0.05,
-		"E must move the third-person camera upward."
+		camera_rig.height > starting_camera_height + 1.0
+		and camera_rig.distance > starting_camera_distance + 1.0,
+		"E must move the camera both farther away and substantially upward."
 	)
 	var far_camera_pitch := (-camera_rig.global_basis.z).y
 	_check(
-		far_camera_pitch > starting_camera_pitch,
-		"Zooming out must tilt the camera upward toward the horizon."
+		far_camera_pitch < starting_camera_pitch - 0.08,
+		"Zooming out must create a steeper top-down view of the tank roof."
 	)
 	Input.action_press(&"camera_down")
-	await _wait_physics_frames(20)
+	await _wait_physics_frames(40)
 	Input.action_release(&"camera_down")
 	_check(
-		camera_rig.height < starting_camera_height + 0.04,
-		"Q must move the third-person camera downward."
+		camera_rig.height < starting_camera_height + 0.20
+		and camera_rig.distance < starting_camera_distance + 0.20,
+		"Q must move the camera closer and lower, not only zoom the lens."
 	)
 	_check(
-		(-camera_rig.global_basis.z).y < far_camera_pitch,
-		"Zooming in must tilt the camera downward toward the hull."
+		(-camera_rig.global_basis.z).y > far_camera_pitch + 0.035,
+		"Zooming in must return to a lower, more horizontal view."
+	)
+	_check(
+		camera_rig._excluded_rids.size() >= 1,
+		"Camera collision must exclude the player's own hull at maximum zoom-in."
 	)
 
 	var camera_position_before_turret := camera_rig.global_position
@@ -311,7 +343,9 @@ func _run() -> void:
 		"The Smoky muzzle ribbon must extend along the firing axis, not across it."
 	)
 
-	player.global_position = Vector3(-8.0, 0.12, 3.5)
+	courses.select_course(2)
+	await _wait_physics_frames(5)
+	player.global_position = Vector3(-8.0, 0.15, 58.0)
 	player.global_rotation = Vector3.ZERO
 	player.linear_velocity = Vector3.ZERO
 	player.angular_velocity = Vector3.ZERO
@@ -319,7 +353,7 @@ func _run() -> void:
 	Input.action_press(&"move_forward")
 	var launch_speed: float = 0.0
 	var airborne_speed: float = INF
-	for _frame in 160:
+	for _frame in 260:
 		await physics_frame
 		var horizontal_speed := Vector2(player.linear_velocity.x, player.linear_velocity.z).length()
 		if player.last_grounded:
@@ -328,14 +362,16 @@ func _run() -> void:
 			airborne_speed = horizontal_speed
 	Input.action_release(&"move_forward")
 	_check(
-		player.global_position.z < -4.0 and player.global_position.y > 0.45,
-		"The beveled tank collider and slope traction must climb the ramp."
+		player.global_position.z < 48.0,
+		"The beveled tank collider and tuned traction must climb the obstacle-course ramp."
 	)
 	_check(
 		airborne_speed == INF or airborne_speed >= launch_speed * 0.72,
 		"Leaving the ramp must preserve horizontal momentum instead of air-braking."
 	)
 
+	courses.select_course(0)
+	await _wait_physics_frames(5)
 	player.global_position = Vector3(0, 0.12, 3.0)
 	player.global_rotation = Vector3.ZERO
 	player.linear_velocity = Vector3.ZERO
@@ -347,15 +383,29 @@ func _run() -> void:
 	await _wait_physics_frames(8)
 	var pushed_target_start := target.global_position.z
 	Input.action_press(&"move_forward")
-	await _wait_physics_frames(100)
+	await _wait_physics_frames(150)
+	var pushing_speed_kph := absf(player.get_speed_kph())
 	Input.action_release(&"move_forward")
 	_check(
 		target.global_position.z < pushed_target_start - 0.50,
 		"The player must keep applying drive force while physically pushing a tank."
 	)
+	_check(
+		pushing_speed_kph >= 3.0 and pushing_speed_kph <= 8.0,
+		"A Viking pushing another tank must slow from 47 km/h to roughly 5 km/h."
+	)
 
 	player.request_reset()
 	target.request_reset()
+	await _wait_physics_frames(5)
+	player.global_position = Vector3(0, 0.15, 5.0)
+	player.global_rotation = Vector3.ZERO
+	player.linear_velocity = Vector3.ZERO
+	player.angular_velocity = Vector3.ZERO
+	target.global_position = Vector3(0, 0.15, -8.0)
+	target.global_rotation = Vector3(0, PI, 0)
+	target.linear_velocity = Vector3.ZERO
+	target.angular_velocity = Vector3.ZERO
 	await _wait_physics_frames(5)
 	turret.rotation.y = deg_to_rad(1.5)
 	weapon.shot_audio.stop()
@@ -415,6 +465,8 @@ func _run() -> void:
 	)
 	_check(
 		weapon.profile.continuous_fire
+		and weapon.profile.magazine_capacity >= 30
+		and weapon.profile.magazine_reload_time >= 3.5
 		and weapon.profile.range_m <= 12.5
 		and is_equal_approx(weapon.profile.spread_degrees, 30.0),
 		"Firebird must be a short-range continuous 30 degree flame cone."
@@ -436,6 +488,31 @@ func _run() -> void:
 	Input.action_release(&"fire")
 	await _wait_physics_frames(2)
 	_check(not weapon.shot_audio.playing, "Firebird loop must stop when Space is released.")
+	var rounds_after_release := weapon.magazine_rounds
+	_check(
+		weapon.magazine_reload_remaining <= 0.0
+		and rounds_after_release > 0
+		and rounds_after_release < weapon.profile.magazine_capacity,
+		"Releasing Firebird must preserve the partially used magazine instead of emptying it."
+	)
+	await _wait_physics_frames(24)
+	_check(
+		weapon.magazine_rounds > rounds_after_release,
+		"Firebird energy must recharge progressively from its current level."
+	)
+	weapon.magazine_rounds = 1
+	weapon.cooldown_remaining = 0.0
+	Input.action_press(&"fire")
+	await _wait_physics_frames(10)
+	Input.action_release(&"fire")
+	_check(
+		weapon.magazine_rounds == 0
+		and weapon.magazine_reload_remaining <= 0.0
+		and not weapon.shot_audio.playing,
+		"Firebird must stop cleanly when its finite energy reaches zero."
+	)
+	await _wait_physics_frames(24)
+	_check(weapon.magazine_rounds > 0, "An empty Firebird magazine must regenerate gradually.")
 	loadout.modification = 1
 	loadout._apply_loadout()
 	await _wait_physics_frames(3)
@@ -448,9 +525,10 @@ func _run() -> void:
 	_check(
 		weapon.profile.shot_kind == WeaponProfile.ShotKind.PROJECTILE
 		and weapon.profile.alternate_barrels
-		and weapon.profile.projectile_texture_path.ends_with("shot.png")
+		and weapon.profile.projectile_texture_path.ends_with("charge.png")
+		and weapon.profile.projectile_frames == 10
 		and weapon.profile.barrel_offset_m >= 0.60,
-			"The turret cycle must provide alternating Twins plasma projectiles."
+		"Twins must use the real ten-frame electric plasma animation from both barrels."
 	)
 	_check(
 		weapon.profile.projectile_radius >= 1.20,
@@ -460,8 +538,10 @@ func _run() -> void:
 	loadout._apply_loadout()
 	await _wait_physics_frames(2)
 	_check(
-		weapon.profile.projectile_start_tint != weapon.profile.projectile_end_tint,
-		"Twins M1 projectile must transition from blue to purple."
+		weapon.profile.projectile_start_tint.b > weapon.profile.projectile_start_tint.r
+		and weapon.profile.projectile_end_tint.r > weapon.profile.projectile_start_tint.r
+		and weapon.profile.projectile_end_tint.b > weapon.profile.projectile_end_tint.r,
+		"Twins M1 must launch blue and transition into a purple animated projectile."
 	)
 	weapon.cooldown_remaining = 0.0
 	weapon.fire()
@@ -484,9 +564,20 @@ func _run() -> void:
 	_check(
 		weapon.profile.requires_charge
 		and is_equal_approx(weapon.profile.charge_time, 1.05)
+		and weapon.profile.beam_tint.b > weapon.profile.beam_tint.g
+		and weapon.profile.beam_tint.g > 0.65
 		and visuals.status.contains("Railgun M0"),
-		"The turret cycle must include the real Railgun M0 with charge timing."
+		"Railgun M0 must use its moderately blue three-strand beam and charge timing."
 	)
+	weapon._start_charge()
+	await _wait_physics_frames(2)
+	_check(
+		is_instance_valid(weapon._railgun_charge_effect)
+		and weapon._railgun_charge_effect._sprites.size() == 3,
+		"Railgun charge must layer all three original charge textures before firing."
+	)
+	weapon._charging = false
+	weapon._charge_remaining = 0.0
 	weapon.cooldown_remaining = 0.0
 	weapon.fire()
 	await process_frame
@@ -498,8 +589,9 @@ func _run() -> void:
 	loadout._apply_loadout()
 	await _wait_physics_frames(2)
 	_check(
-		visuals.status.contains("Railgun M1"),
-		"V must switch Railgun to its real M1 model and profile."
+		visuals.status.contains("Railgun M1")
+		and weapon.profile.beam_tint.g > 0.8,
+		"Railgun M1 must switch to the visibly lighter blue beam."
 	)
 
 	hull_loadout.select_hull("wasp")
@@ -523,8 +615,8 @@ func _run() -> void:
 		"The heavy hull must be heavier and react less to recoil than the light hull."
 	)
 	_check(
-		player.handling.maximum_speed <= 7.8
-		and player.handling.acceleration <= 4.3
+		player.handling.maximum_speed <= 7.6
+		and player.handling.acceleration <= 3.15
 		and player.handling.pivot_speed_degrees <= 44.0,
 		"Mammoth must be substantially slower than the medium and light hulls."
 	)

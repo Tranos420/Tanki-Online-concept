@@ -19,6 +19,7 @@ var impact_fps: float = 35.0
 var impact_pixel_size: float = 0.009
 var _age: float = 0.0
 var _sprite: Sprite3D
+var _light: OmniLight3D
 
 
 func configure(
@@ -64,6 +65,14 @@ func configure(
 	_sprite.shaded = false
 	_sprite.transparent = true
 	add_child(_sprite)
+	if not has_node("/root/GraphicsSettings") or get_node("/root/GraphicsSettings").is_enabled(&"light_from_tank"):
+		_light = OmniLight3D.new()
+		_light.light_color = Color(start_tint.r, start_tint.g, start_tint.b)
+		_light.light_energy = 0.68
+		_light.omni_range = 3.6
+		_light.shadow_enabled = false
+		add_child(_light)
+		_light.add_to_group(&"dynamic_weapon_lights")
 
 
 func _physics_process(delta: float) -> void:
@@ -72,23 +81,39 @@ func _physics_process(delta: float) -> void:
 		_sprite.frame = floori(_age * visual_fps) % visual_frames
 		var color_ratio := clampf(_age / 0.16, 0.0, 1.0)
 		_sprite.modulate = start_tint.lerp(end_tint, color_ratio)
+		_sprite.modulate.a *= 0.78
+		if _light != null:
+			_light.light_color = Color(_sprite.modulate.r, _sprite.modulate.g, _sprite.modulate.b)
 	var travel := minf(speed * delta, remaining_range)
 	var from := global_position
 	var to := from + direction * travel
 	var query := PhysicsRayQueryParameters3D.create(from, to)
-	if owner_body != null:
-		query.exclude = [owner_body.get_rid()]
+	if is_instance_valid(owner_body):
+		var exclusions: Array[RID] = [owner_body.get_rid()]
+		for node: Node in owner_body.find_children("*", "Area3D", true, false):
+			var area := node as Area3D
+			if area != null:
+				exclusions.append(area.get_rid())
+		query.exclude = exclusions
+	query.collide_with_areas = true
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty():
 		var collider := hit["collider"] as CollisionObject3D
 		var hit_position: Vector3 = hit["position"]
-		if collider is RigidBody3D:
+		var hit_body := _resolve_tank_body(collider)
+		if hit_body != null:
+			hit_body.apply_weapon_impact(
+				direction * impact_impulse,
+				hit_position - hit_body.global_position
+			)
+		elif collider is RigidBody3D:
 			(collider as RigidBody3D).apply_impulse(
 				direction * impact_impulse,
 				hit_position - (collider as RigidBody3D).global_position
 			)
 		if collider != null and collider.has_method("apply_damage"):
-			collider.call("apply_damage", damage, owner_body)
+			var attacker := owner_body as TankController if is_instance_valid(owner_body) else null
+			collider.call("apply_damage", damage, attacker)
 		_spawn_impact(hit_position)
 		queue_free()
 		return
@@ -108,3 +133,11 @@ func _spawn_impact(position: Vector3) -> void:
 	var parent := get_tree().current_scene if get_tree().current_scene != null else get_tree().root
 	parent.add_child(effect)
 	effect.global_position = position
+
+
+func _resolve_tank_body(collider: CollisionObject3D) -> TankController:
+	if collider is TankController:
+		return collider as TankController
+	if collider != null and collider.has_method("get_tank_body"):
+		return collider.call("get_tank_body") as TankController
+	return null

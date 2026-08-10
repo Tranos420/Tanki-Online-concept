@@ -15,11 +15,23 @@ enum ShotKind { HITSCAN, PROJECTILE }
 @export_range(0.0, 2.0, 0.01) var barrel_offset_m: float = 0.0
 @export_range(0.0, 60.0, 0.5) var spread_degrees: float = 0.0
 @export var continuous_fire: bool = false
+@export_range(0, 200, 1) var magazine_capacity: int = 0
+@export_range(0.1, 20.0, 0.1) var magazine_reload_time: float = 4.0
 @export var requires_charge: bool = false
 @export_range(0.05, 5.0, 0.05) var charge_time: float = 1.05
+@export var pierces_tanks: bool = false
+@export var auto_aim_enabled: bool = true
+@export_range(0.0, 20.0, 0.25) var auto_aim_horizontal_degrees: float = 7.0
+@export_range(0.0, 30.0, 0.25) var auto_aim_vertical_degrees: float = 18.0
 @export_range(0.0, 100000.0, 10.0) var impact_impulse: float = 4700.0
 @export_range(0.0, 100000.0, 10.0) var recoil_impulse: float = 1550.0
 @export_range(1.0, 8.0, 0.1) var recoil_angular_multiplier: float = 2.6
+@export_range(0.0, 1.0, 0.01) var body_recoil_multiplier: float = 0.20
+@export_range(1.0, 360.0, 1.0) var turret_rotation_speed_degrees: float = 52.0
+@export_range(0.0, 1.0, 0.01) var critical_chance: float = 0.0
+@export_range(1.0, 5.0, 0.05) var critical_damage_multiplier: float = 2.0
+@export_range(0.0, 20.0, 0.1) var burning_damage_per_second: float = 0.0
+@export_range(0.0, 10.0, 0.1) var burning_duration: float = 0.0
 
 @export_group("Visual effects")
 @export_file("*.png", "*.webp") var muzzle_flash_texture_path: String
@@ -33,6 +45,11 @@ enum ShotKind { HITSCAN, PROJECTILE }
 @export_file("*.png", "*.webp") var beam_texture_path: String
 @export_range(0.001, 0.1, 0.001) var beam_pixel_size: float = 0.012
 @export var beam_tint: Color = Color.WHITE
+@export_range(0.05, 4.0, 0.01) var beam_duration: float = 0.38
+@export_range(1.0, 12.0, 0.05) var beam_spread_multiplier: float = 3.0
+@export_file("*.png", "*.webp") var charge_part1_texture_path: String
+@export_file("*.png", "*.webp") var charge_part2_texture_path: String
+@export_file("*.png", "*.webp") var charge_part3_texture_path: String
 @export_file("*.png", "*.webp") var projectile_texture_path: String
 @export_range(1, 32, 1) var projectile_frames: int = 1
 @export_range(1.0, 120.0, 1.0) var projectile_fps: float = 30.0

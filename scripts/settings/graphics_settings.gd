@@ -9,6 +9,7 @@ const DEFAULTS: Dictionary = {
 	&"automatic_graphics_quality": false,
 	&"dynamic_shadows": true,
 	&"dynamic_lighting": true,
+	&"light_from_tank": true,
 	&"shadow_under_tank": true,
 	&"soft_particles": true,
 	&"alternate_paint_blending": false,
@@ -52,6 +53,7 @@ func apply_automatic_preset(high_quality: bool) -> void:
 	var preset := {
 		&"dynamic_shadows": high_quality,
 		&"dynamic_lighting": true,
+		&"light_from_tank": true,
 		&"shadow_under_tank": true,
 		&"soft_particles": high_quality,
 		&"alternate_paint_blending": high_quality,

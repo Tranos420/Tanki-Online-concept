@@ -23,7 +23,7 @@ anchor_right = 1.0
 offset_left = -694.0
 offset_top = 18.0
 offset_right = -18.0
-offset_bottom = 238.0
+offset_bottom = 270.0
 grow_horizontal = 0
 theme_override_constants/panel_margin_left = 15
 theme_override_constants/panel_margin_top = 12
@@ -59,6 +59,12 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.94, 0.94, 0.94, 1)
 theme_override_font_sizes/font_size = 17
 text = "Dynamic lighting"
+
+[node name="LightFromTank" type="CheckBox" parent="Columns/Left"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.94, 0.94, 1)
+theme_override_font_sizes/font_size = 17
+text = "Light from the tank"
 
 [node name="ShadowUnderTank" type="CheckBox" parent="Columns/Left"]
 layout_mode = 2

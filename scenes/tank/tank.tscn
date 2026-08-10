@@ -1,4 +1,4 @@
-[gd_scene load_steps=24 format=3]
+[gd_scene load_steps=26 format=3]
 
 [ext_resource type="Script" path="res://scripts/tanks/tank_controller.gd" id="1_controller"]
 [ext_resource type="Resource" path="res://config/tanks/classic_tanki.tres" id="2_handling"]
@@ -13,6 +13,8 @@
 [ext_resource type="Shader" path="res://shaders/blob_shadow.gdshader" id="11_blob_shader"]
 [ext_resource type="Script" path="res://scripts/weapons/tank_loadout_controller.gd" id="12_loadout"]
 [ext_resource type="Script" path="res://scripts/tanks/hull_loadout_controller.gd" id="13_hull_loadout"]
+[ext_resource type="Script" path="res://scripts/tanks/tank_damage_hitbox.gd" id="14_damage_hitbox"]
+[ext_resource type="Script" path="res://scripts/effects/tank_track_dust.gd" id="15_track_dust"]
 
 [sub_resource type="ConvexPolygonShape3D" id="ConvexShape_hull"]
 points = PackedVector3Array(-1.65, 0.3, -2.59, 1.65, 0.3, -2.59, -1.65, 0.03, -1.95, 1.65, 0.03, -1.95, -1.65, 0.03, 1.95, 1.65, 0.03, 1.95, -1.65, 0.3, 2.59, 1.65, 0.3, 2.59, -1.65, 1.28, -2.3, 1.65, 1.28, -2.3, -1.65, 1.28, 2.3, 1.65, 1.28, 2.3)
@@ -78,6 +80,16 @@ shape = SubResource("ConvexShape_hull")
 position = Vector3(0, 1.62, -0.29)
 shape = SubResource("BoxShape_turret")
 
+[node name="HullDamageHitbox" type="Area3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("14_damage_hitbox")
+tank_path = NodePath("..")
+zone = "hull"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HullDamageHitbox"]
+shape = SubResource("ConvexShape_hull")
+
 [node name="SuspensionRig" type="Node3D" parent="."]
 script = ExtResource("8_suspension")
 
@@ -98,6 +110,17 @@ muzzle_point_path = NodePath("../TurretPivot/MuzzlePoint")
 [node name="TurretPivot" type="Node3D" parent="SuspensionRig"]
 position = Vector3(0, 1.25, 0.54)
 script = ExtResource("4_turret")
+
+[node name="TurretDamageHitbox" type="Area3D" parent="SuspensionRig/TurretPivot"]
+position = Vector3(0, 0.37, -0.36)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("14_damage_hitbox")
+tank_path = NodePath("../../..")
+zone = "turret"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="SuspensionRig/TurretPivot/TurretDamageHitbox"]
+shape = SubResource("BoxShape_turret")
 
 [node name="TurretVisual" type="Node3D" parent="SuspensionRig/TurretPivot"]
 
@@ -129,6 +152,9 @@ script = ExtResource("9_engine_audio")
 idle_sound_path = "res://assets/local_generated/audio/engines/legacy_idle.mp3"
 acceleration_sound_path = "res://assets/local_generated/audio/engines/legacy_acceleration.mp3"
 moving_loop_path = "res://assets/local_generated/audio/engines/legacy_loop.mp3"
+
+[node name="TrackDust" type="Node3D" parent="."]
+script = ExtResource("15_track_dust")
 
 [node name="Loadout" type="Node" parent="."]
 script = ExtResource("12_loadout")

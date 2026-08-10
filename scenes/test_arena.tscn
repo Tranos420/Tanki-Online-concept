@@ -1,4 +1,4 @@
-[gd_scene load_steps=28 format=3]
+[gd_scene load_steps=30 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/tank/tank.tscn" id="1_tank"]
 [ext_resource type="Script" path="res://scripts/camera/third_person_camera.gd" id="2_camera"]
@@ -10,6 +10,8 @@
 [ext_resource type="Texture2D" path="res://assets/local_generated/maps/test_arena/concrete.jpg" id="8_concrete"]
 [ext_resource type="Texture2D" path="res://assets/local_generated/maps/test_arena/steel.jpg" id="9_steel"]
 [ext_resource type="Script" path="res://scripts/ui/reload_bar.gd" id="10_reload"]
+[ext_resource type="Script" path="res://scripts/maps/test_course_manager.gd" id="11_courses"]
+[ext_resource type="Script" path="res://scripts/gameplay/game_mode_manager.gd" id="12_modes"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
 sky_top_color = Color(0.08, 0.16, 0.23, 1)
@@ -122,6 +124,12 @@ script = ExtResource("4_ambient")
 ambient_sound_path = "res://assets/local_generated/audio/ambient/ambient.mp3"
 
 [node name="ArenaGeometry" type="Node3D" parent="."]
+script = ExtResource("11_courses")
+player_path = NodePath("../Player")
+target_path = NodePath("../Target")
+asphalt_texture_path = "res://assets/local_generated/maps/test_arena/asphalt.jpg"
+concrete_texture_path = "res://assets/local_generated/maps/test_arena/concrete.jpg"
+steel_texture_path = "res://assets/local_generated/maps/test_arena/steel.jpg"
 
 [node name="Ground" type="StaticBody3D" parent="ArenaGeometry"]
 collision_layer = 1
@@ -176,7 +184,15 @@ position = Vector3(0, 0.08, -12)
 rotation = Vector3(0, 3.14159, 0)
 player_control = false
 controller_enabled = false
-mass_override_kg = 900.0
+team_id = 2
+combat_name = "TEST TARGET"
+
+[node name="GameModes" type="Node" parent="."]
+script = ExtResource("12_modes")
+player_path = NodePath("../Player")
+target_path = NodePath("../Target")
+course_manager_path = NodePath("../ArenaGeometry")
+hud_path = NodePath("../HUD")
 
 [node name="CameraRig" type="Node3D" parent="."]
 script = ExtResource("2_camera")
@@ -200,8 +216,8 @@ visuals_path = NodePath("../Player/SuspensionRig/TankVisuals")
 [node name="ControlsPanel" type="PanelContainer" parent="HUD"]
 offset_left = 18.0
 offset_top = 18.0
-offset_right = 405.0
-offset_bottom = 116.0
+offset_right = 630.0
+offset_bottom = 136.0
 theme_override_styles/panel = SubResource("PanelStyle")
 
 [node name="Margin" type="MarginContainer" parent="HUD/ControlsPanel"]
@@ -212,8 +228,8 @@ theme_override_constants/margin_bottom = 10
 
 [node name="Text" type="Label" parent="HUD/ControlsPanel/Margin"]
 theme_override_colors/font_color = Color(0.84, 0.94, 0.91, 1)
-theme_override_font_sizes/font_size = 15
-text = "WASD / săgeți: hull    Z/X: turelă    C: centrează    Q/E: cameră\nT: schimbă tureta    H: schimbă hull-ul    V: M0/M1    Space: foc"
+theme_override_font_sizes/font_size = 14
+text = "WASD / săgeți: hull    Z/X: turelă    C: centrează    Q/E: cameră    Space: foc\nT: turelă    H: hull    V/B: M0/M1    G: mod    J: Follow/Defend/Attack    TAB: statistici    M: pistă"
 
 [node name="ReloadBar" type="PanelContainer" parent="HUD"]
 anchors_preset = 7
@@ -243,9 +259,9 @@ theme_override_styles/fill = SubResource("ReloadBarFill")
 [node name="DebugPanel" type="PanelContainer" parent="HUD"]
 visible = false
 offset_left = 18.0
-offset_top = 132.0
+offset_top = 152.0
 offset_right = 445.0
-offset_bottom = 385.0
+offset_bottom = 405.0
 theme_override_styles/panel = SubResource("PanelStyle")
 
 [node name="Margin" type="MarginContainer" parent="HUD/DebugPanel"]

@@ -130,8 +130,16 @@ function normalizeGlb(glb, modelKind) {
   if (!jsonChunk) throw new Error("GLB JSON chunk is missing.");
 
   const gltf = JSON.parse(jsonChunk.data.toString("utf8").trim());
-  const visualName = modelKind === "hull" ? "HullVisual" : "TurretVisual";
-  const visualSourceName = modelKind === "hull" ? "Hull" : "turret";
+  const visualName = modelKind === "hull"
+    ? "HullVisual"
+    : modelKind === "turret"
+      ? "TurretVisual"
+      : "PropVisual";
+  const visualSourceName = modelKind === "hull"
+    ? "Hull"
+    : modelKind === "turret"
+      ? "turret"
+      : "box";
   const markerNames = new Map([
     ["mount", "TurretMount"],
     ["muzzle01", "MuzzlePoint"],
@@ -140,13 +148,16 @@ function normalizeGlb(glb, modelKind) {
   ]);
 
   for (const node of gltf.nodes ?? []) {
-    if (node.name === "<3DSRoot>") {
+    if (node.name?.startsWith("<3DS")) {
       node.name = `${visualName}Root`;
       scaleRootMatrix(node);
     }
     if (node.name?.toLowerCase() === visualSourceName.toLowerCase()) {
       node.name = visualName;
       zeroNodeTranslation(node);
+    }
+    if (modelKind === "prop" && typeof node.mesh === "number") {
+      node.name = visualName;
     }
     if (markerNames.has(node.name)) {
       node.name = markerNames.get(node.name);
@@ -245,9 +256,12 @@ async function main() {
     normalizedTurret
   );
 
-  for (const hull of ["wasp", "mamoth"]) {
-    const variant = hull === "mamoth" ? "mammoth_m0" : `${hull}_m0`;
-    const sourceFolder = path.join("Hulls", hull, "m0");
+  for (const hull of ["wasp", "viking", "mamoth"]) {
+    for (const modification of [0, 1]) {
+    if (hull === "viking" && modification === 0) continue;
+    const hullName = hull === "mamoth" ? "mammoth" : hull;
+    const variant = `${hullName}_m${modification}`;
+    const sourceFolder = path.join("Hulls", hull, `m${modification}`);
     const modelSource = copyPreservingSource(
       sourceRoot, projectRoot, path.join(sourceFolder, "hull.3ds")
     );
@@ -264,6 +278,7 @@ async function main() {
       path.join("assets", "local_generated", "hulls", variant, "hull.glb"),
       normalizeGlb(convertModel(assimp, modelSource), "hull")
     );
+    }
   }
 
   for (const weapon of ["smoky", "firebird", "twins", "railgun"]) {
@@ -310,6 +325,62 @@ async function main() {
       );
     }
   }
+
+  const powerupModelSource = copyPreservingSource(
+    sourceRoot, projectRoot, path.join("Battle", "Boxes", "box.3ds")
+  );
+  writeRuntimeModel(
+    projectRoot,
+    path.join("assets", "local_generated", "powerups", "box.glb"),
+    normalizeGlb(convertModel(assimp, powerupModelSource), "prop")
+  );
+  for (const [source, target] of [
+    [path.join("Battle", "Boxes", "Normal boxes", "box_shot.jpg"), "double_damage.jpg"],
+    [path.join("Battle", "Boxes", "Normal boxes", "box_armr.jpg"), "double_armor.jpg"],
+    [path.join("Battle", "Boxes", "Normal boxes", "box_nos.jpg"), "speed_boost.jpg"],
+    [path.join("Battle", "Boxes", "Normal boxes", "repair.jpg"), "repair.jpg"],
+    [path.join("Battle", "Boxes", "Parachute", "para.jpg"), "parachute.jpg"],
+    [path.join("Battle", "Boxes", "Parachute", "para_in.jpg"), "parachute_inside.jpg"],
+    [path.join("Battle", "Boxes", "Normal boxes", "cords.png"), "cords.png"],
+    [path.join("Battle", "Boxes", "bonus.mp3"), "pickup.mp3"],
+  ]) {
+    copyPreservingSource(sourceRoot, projectRoot, source, [
+      path.join("assets", "local_generated", "powerups", target),
+    ]);
+  }
+
+  for (const [source, target] of [
+    [path.join("Battle", "Boxes", "Drop zones", "damage.webp"), "double_damage.webp"],
+    [path.join("Battle", "Boxes", "Drop zones", "armor.webp"), "double_armor.webp"],
+    [path.join("Battle", "Boxes", "Drop zones", "Speed.webp"), "speed_boost.webp"],
+    [path.join("Battle", "Boxes", "Drop zones", "repair.webp"), "repair_kit.webp"],
+  ]) {
+    copyPreservingSource(sourceRoot, projectRoot, source, [
+      path.join("assets", "local_generated", "powerups", "drop_zones", target),
+    ]);
+  }
+
+  for (const [source, target] of [
+    [path.join("Battle", "Boxes", "Supply", "Supply icons", "Damage.webp"), "double_damage.webp"],
+    [path.join("Battle", "Boxes", "Supply", "Supply icons", "Armor.webp"), "double_armor.webp"],
+    [path.join("Battle", "Boxes", "Supply", "Supply icons", "Speed.webp"), "speed_boost.webp"],
+    [path.join("Battle", "Boxes", "Supply", "Supply icons", "Repair.webp"), "repair_kit.webp"],
+  ]) {
+    copyPreservingSource(sourceRoot, projectRoot, source, [
+      path.join("assets", "local_generated", "powerups", "icons", target),
+    ]);
+  }
+
+	for (const filename of [
+		"dead.jpg", "explosion.png", "shock_wave.png", "smoke.png", "explosion-tnk.mp3",
+	]) {
+		copyPreservingSource(
+			sourceRoot,
+			projectRoot,
+			path.join("Battle", "Death", filename),
+			[path.join("assets", "local_generated", "death", filename)]
+		);
+	}
 
   console.log("Local-only starter assets imported successfully.");
   console.log(`Hull: ${hullTarget}`);

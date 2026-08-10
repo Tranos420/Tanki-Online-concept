@@ -22,13 +22,39 @@ var turret_label: String = "Smoky M0"
 
 var _tank_shader: Shader = preload("res://shaders/classic_tank.gdshader")
 var _tank_materials: Array[ShaderMaterial] = []
+var _hull_materials: Array[ShaderMaterial] = []
+var _turret_materials: Array[ShaderMaterial] = []
+var _hull_track_materials: Array[ShaderMaterial] = []
 var _hull_instance: Node3D
 var _turret_instance: Node3D
+var _tank: TankController
+var _left_track_offset: float = 0.0
+var _right_track_offset: float = 0.0
+const DESTROYED_DETAILS_PATH := "res://assets/local_generated/death/dead.jpg"
 
 
 func _ready() -> void:
 	add_to_group(&"tank_visuals")
+	_tank = get_parent().get_parent() as TankController
 	loaded_successfully = _assemble_visuals()
+
+
+func _process(delta: float) -> void:
+	if _tank == null or _hull_track_materials.is_empty():
+		return
+	# Track UVs follow real hull motion, including coasting and differential
+	# turning. This works for every M0/M1 hull because surfaces are discovered
+	# from the imported material named "track".
+	var half_track_width := 1.45
+	var left_speed := _tank.last_forward_speed - _tank.last_yaw_speed * half_track_width
+	var right_speed := _tank.last_forward_speed + _tank.last_yaw_speed * half_track_width
+	_left_track_offset = fposmod(_left_track_offset + left_speed * delta * 0.34, 1.0)
+	_right_track_offset = fposmod(_right_track_offset + right_speed * delta * 0.34, 1.0)
+	for material: ShaderMaterial in _hull_track_materials:
+		if not _is_live_tank_material(material):
+			continue
+		material.set_shader_parameter("left_track_offset", _left_track_offset)
+		material.set_shader_parameter("right_track_offset", _right_track_offset)
 
 
 func _assemble_visuals() -> bool:
@@ -60,7 +86,9 @@ func _assemble_visuals() -> bool:
 		hull_instance,
 		hull_details_path,
 		hull_lightmap_path,
-		hull_paint_path
+		hull_paint_path,
+		paint_tint,
+		true
 	)
 
 	var imported_mount := hull_instance.find_child("TurretMount", true, false) as Node3D
@@ -77,7 +105,9 @@ func _assemble_visuals() -> bool:
 		turret_instance,
 		turret_details_path,
 		turret_lightmap_path,
-		turret_paint_path
+		turret_paint_path,
+		paint_tint,
+		false
 	)
 
 	var imported_muzzle := turret_instance.find_child("MuzzlePoint", true, false) as Node3D
@@ -101,7 +131,8 @@ func replace_hull(
 	new_details_path: String,
 	new_lightmap_path: String,
 	new_paint_path: String,
-	label: String
+	label: String,
+	tint: Color = Color.WHITE
 ) -> bool:
 	var hull_scene := _load_scene(new_scene_path)
 	var turret_pivot := get_node_or_null(turret_pivot_path) as Node3D
@@ -110,6 +141,8 @@ func replace_hull(
 	if is_instance_valid(_hull_instance):
 		remove_child(_hull_instance)
 		_hull_instance.queue_free()
+	_clear_material_registry(_hull_materials)
+	_hull_track_materials.clear()
 	var hull_instance := hull_scene.instantiate() as Node3D
 	if hull_instance == null:
 		return false
@@ -117,7 +150,7 @@ func replace_hull(
 	_hull_instance = hull_instance
 	move_child(hull_instance, 0)
 	_apply_classic_material(
-		hull_instance, new_details_path, new_lightmap_path, new_paint_path
+		hull_instance, new_details_path, new_lightmap_path, new_paint_path, tint, true
 	)
 	var imported_mount := hull_instance.find_child("TurretMount", true, false) as Node3D
 	if imported_mount != null:
@@ -134,7 +167,8 @@ func replace_turret(
 	new_details_path: String,
 	new_lightmap_path: String,
 	new_paint_path: String,
-	label: String
+	label: String,
+	tint: Color = Color.WHITE
 ) -> bool:
 	var turret_pivot := get_node_or_null(turret_pivot_path) as Node3D
 	var turret_visual := get_node_or_null(turret_visual_path) as Node3D
@@ -145,13 +179,14 @@ func replace_turret(
 	if is_instance_valid(_turret_instance):
 		turret_visual.remove_child(_turret_instance)
 		_turret_instance.queue_free()
+	_clear_material_registry(_turret_materials)
 	var turret_instance := turret_scene.instantiate() as Node3D
 	if turret_instance == null:
 		return false
 	turret_visual.add_child(turret_instance)
 	_turret_instance = turret_instance
 	_apply_classic_material(
-		turret_instance, new_details_path, new_lightmap_path, new_paint_path
+		turret_instance, new_details_path, new_lightmap_path, new_paint_path, tint, false
 	)
 	var imported_muzzle := turret_instance.find_child("MuzzlePoint", true, false) as Node3D
 	if imported_muzzle != null:
@@ -181,11 +216,59 @@ func _apply_classic_material(
 	root: Node,
 	details_path: String,
 	lightmap_path: String,
-	paint_path: String
+	paint_path: String,
+	tint: Color = Color.WHITE,
+	is_hull: bool = false
 ) -> void:
+	var mesh_nodes := root.find_children("*", "MeshInstance3D", true, false)
+	for node: Node in mesh_nodes:
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance == null or mesh_instance.mesh == null:
+			continue
+		mesh_instance.visible = true
+		for surface_index in mesh_instance.mesh.get_surface_count():
+			var source_material: Material = mesh_instance.mesh.surface_get_material(surface_index)
+			var source_name: String = (
+				source_material.resource_name.to_lower()
+				if source_material != null
+				else ""
+			)
+			var surface_name: String = String(
+				mesh_instance.mesh.surface_get_name(surface_index)
+			).to_lower()
+			var is_track_surface: bool = (
+				is_hull
+				and (
+					source_name.contains("track")
+					or surface_name.contains("track")
+					or (
+						mesh_instance.mesh.get_surface_count() == 2
+						and surface_index == 1
+					)
+				)
+			)
+			var material := _create_classic_material(
+				details_path,
+				lightmap_path,
+				paint_path,
+				tint,
+				is_hull,
+				is_track_surface
+			)
+			mesh_instance.set_surface_override_material(surface_index, material)
+
+
+func _create_classic_material(
+	details_path: String,
+	lightmap_path: String,
+	paint_path: String,
+	tint: Color,
+	belongs_to_hull: bool,
+	is_track_surface: bool
+) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = _tank_shader
-	material.set_shader_parameter("paint_tint", paint_tint)
+	material.set_shader_parameter("paint_tint", tint)
 	material.set_shader_parameter(
 		"alternate_paint_blending",
 		_get_alternate_paint_blending()
@@ -193,15 +276,45 @@ func _apply_classic_material(
 	material.set_shader_parameter("details_texture", _load_texture(details_path))
 	material.set_shader_parameter("lightmap_texture", _load_texture(lightmap_path))
 	material.set_shader_parameter("paint_texture", _load_texture(paint_path))
+	material.set_shader_parameter("animate_track", is_track_surface)
+	material.set_shader_parameter("left_track_offset", _left_track_offset)
+	material.set_shader_parameter("right_track_offset", _right_track_offset)
+	material.set_shader_parameter("destroyed_texture", _load_texture(DESTROYED_DETAILS_PATH))
+	material.set_shader_parameter("destroyed_amount", 0.0)
+	material.set_shader_parameter("burn_amount", 0.0)
+	material.set_shader_parameter("death_fade_amount", 0.0)
+	material.set_meta("normal_details_texture", _load_texture(details_path))
 	_tank_materials.append(material)
+	if is_track_surface:
+		_hull_track_materials.append(material)
+	if belongs_to_hull:
+		_hull_materials.append(material)
+	else:
+		_turret_materials.append(material)
+	return material
 
-	var mesh_nodes := root.find_children("*", "MeshInstance3D", true, false)
-	for node: Node in mesh_nodes:
-		var mesh_instance := node as MeshInstance3D
-		if mesh_instance == null or mesh_instance.mesh == null:
+
+func set_destroyed_visual(active: bool) -> void:
+	for material: ShaderMaterial in _tank_materials:
+		if not _is_live_tank_material(material):
 			continue
-		for surface_index in mesh_instance.mesh.get_surface_count():
-			mesh_instance.set_surface_override_material(surface_index, material)
+		material.set_shader_parameter("destroyed_amount", 1.0 if active else 0.0)
+		if active:
+			material.set_shader_parameter("death_fade_amount", 0.0)
+
+
+func set_burning_visual(amount: float) -> void:
+	for material: ShaderMaterial in _tank_materials:
+		if not _is_live_tank_material(material):
+			continue
+		material.set_shader_parameter("burn_amount", clampf(amount, 0.0, 1.0))
+
+
+func set_death_fade(amount: float) -> void:
+	for material: ShaderMaterial in _tank_materials:
+		if not _is_live_tank_material(material):
+			continue
+		material.set_shader_parameter("death_fade_amount", clampf(amount, 0.0, 1.0))
 
 
 func _load_texture(path: String) -> Texture2D:
@@ -212,6 +325,8 @@ func _load_texture(path: String) -> Texture2D:
 
 func set_alternate_paint_blending(enabled: bool) -> void:
 	for material: ShaderMaterial in _tank_materials:
+		if not _is_live_tank_material(material):
+			continue
 		material.set_shader_parameter("alternate_paint_blending", enabled)
 
 
@@ -221,3 +336,43 @@ func _get_alternate_paint_blending() -> bool:
 	return get_node("/root/GraphicsSettings").is_enabled(
 		&"alternate_paint_blending"
 	)
+
+
+func _is_live_tank_material(material: ShaderMaterial) -> bool:
+	return (
+		is_instance_valid(material)
+		and material.shader != null
+		and material.shader == _tank_shader
+	)
+
+
+func _clear_material_registry(materials: Array[ShaderMaterial]) -> void:
+	for material: ShaderMaterial in materials:
+		_tank_materials.erase(material)
+	materials.clear()
+
+
+func get_visible_mesh_summary() -> Dictionary:
+	var hull_meshes := _count_visible_meshes(_hull_instance)
+	var turret_meshes := _count_visible_meshes(_turret_instance)
+	return {
+		"hull_meshes": hull_meshes,
+		"turret_meshes": turret_meshes,
+		"hull_materials": _hull_materials.size(),
+		"turret_materials": _turret_materials.size(),
+	}
+
+
+func _count_visible_meshes(root: Node3D) -> int:
+	if not is_instance_valid(root) or not root.is_visible_in_tree():
+		return 0
+	var count := 0
+	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		if (
+			mesh_instance != null
+			and mesh_instance.mesh != null
+			and mesh_instance.is_visible_in_tree()
+		):
+			count += 1
+	return count

@@ -8,10 +8,10 @@ extends Node3D
 @export_range(0.0, 10.0, 0.1) var maximum_pitch_degrees: float = 3.6
 @export_range(0.0, 0.05, 0.001) var heave_per_acceleration: float = 0.007
 @export_range(0.0, 0.5, 0.01) var maximum_heave: float = 0.07
-@export_range(0.0, 30.0, 0.1) var recoil_rock_degrees_per_second: float = 10.0
-@export_range(0.0, 1.0, 0.01) var recoil_heave_speed: float = 0.12
-@export_range(1.0, 100.0, 0.5) var spring_strength: float = 42.0
-@export_range(0.1, 30.0, 0.1) var spring_damping: float = 9.5
+@export_range(0.0, 30.0, 0.1) var recoil_rock_degrees_per_second: float = 6.4
+@export_range(0.0, 1.0, 0.01) var recoil_heave_speed: float = 0.07
+@export_range(1.0, 100.0, 0.5) var spring_strength: float = 23.0
+@export_range(0.1, 30.0, 0.1) var spring_damping: float = 6.2
 
 var _tank: TankController
 var _previous_forward_speed: float = 0.0
@@ -21,6 +21,7 @@ var _roll: float = 0.0
 var _roll_velocity: float = 0.0
 var _heave: float = 0.0
 var _heave_velocity: float = 0.0
+var _previous_landing_impact: float = 0.0
 
 
 func _ready() -> void:
@@ -58,13 +59,26 @@ func _physics_process(delta: float) -> void:
 		absf(longitudinal_acceleration) * heave_per_acceleration,
 		maximum_heave
 	)
+	var target_roll := deg_to_rad(clampf(
+		-_tank.last_yaw_speed * absf(forward_speed) * 0.30,
+		-4.6,
+		4.6
+	))
+	if _tank.last_landing_impact > 0.01 and _previous_landing_impact <= 0.01:
+		var landing_kick := clampf(_tank.last_landing_impact, 0.0, 12.0)
+		_pitch_velocity += deg_to_rad(landing_kick * 0.72)
+		_roll_velocity += deg_to_rad(
+			clampf(_tank.last_yaw_speed * landing_kick * 0.24, -4.0, 4.0)
+		)
+		_heave_velocity -= landing_kick * 0.012
+	_previous_landing_impact = _tank.last_landing_impact
 
 	_pitch_velocity += (
 		(target_pitch - _pitch) * spring_strength
 		- _pitch_velocity * spring_damping
 	) * delta
 	_roll_velocity += (
-		-_roll * spring_strength
+		(target_roll - _roll) * spring_strength
 		- _roll_velocity * spring_damping
 	) * delta
 	_heave_velocity += (
@@ -78,7 +92,6 @@ func _physics_process(delta: float) -> void:
 	rotation = Vector3(_pitch, 0.0, _roll)
 	position.y = _heave
 
-
 func _get_forward_speed() -> float:
 	return _tank.linear_velocity.dot(-_tank.global_basis.z.normalized())
 
@@ -91,17 +104,23 @@ func reset_motion_state() -> void:
 	_roll_velocity = 0.0
 	_heave = 0.0
 	_heave_velocity = 0.0
+	_previous_landing_impact = 0.0
 	rotation = Vector3.ZERO
 	position.y = 0.0
 
 
-func _on_weapon_fired(_recoil_impulse: float, shot_direction: Vector3) -> void:
+func _on_weapon_fired(recoil_impulse: float, shot_direction: Vector3) -> void:
 	if _tank == null:
 		return
 	var local_direction := _tank.global_basis.inverse() * shot_direction
 	var response := (
 		_tank.handling.recoil_visual_response if _tank.handling != null else 1.0
 	)
+	# Previously every weapon rocked the suspension by the same amount because
+	# recoil_impulse was ignored. Railgun now produces a readable Wasp kick,
+	# while Twins and Firebird remain subtle.
+	var weapon_scale := clampf(recoil_impulse / 720.0, 0.12, 1.75)
+	response *= weapon_scale
 	_pitch_velocity += (
 		deg_to_rad(recoil_rock_degrees_per_second) * -local_direction.z * response
 	)
@@ -109,3 +128,5 @@ func _on_weapon_fired(_recoil_impulse: float, shot_direction: Vector3) -> void:
 		deg_to_rad(recoil_rock_degrees_per_second) * local_direction.x * response
 	)
 	_heave_velocity -= recoil_heave_speed * response
+	# The turret is rigidly mounted to the hull. Weapon recoil rocks and nudges
+	# the whole tank only; it must never pitch the turret independently.

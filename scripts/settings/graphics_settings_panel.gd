@@ -6,6 +6,7 @@ const BUTTON_SETTINGS: Dictionary = {
 	"Columns/Left/AutomaticGraphicsQuality": &"automatic_graphics_quality",
 	"Columns/Left/DynamicShadows": &"dynamic_shadows",
 	"Columns/Left/DynamicLighting": &"dynamic_lighting",
+	"Columns/Left/LightFromTank": &"light_from_tank",
 	"Columns/Left/ShadowUnderTank": &"shadow_under_tank",
 	"Columns/Left/SoftParticles": &"soft_particles",
 	"Columns/Right/AlternatePaintBlending": &"alternate_paint_blending",
