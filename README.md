@@ -1,240 +1,651 @@
-# Recoil Arena — Milestone 23.2
+# Recoil Arena — Changelog M10–M23.2
 
-Proiect Godot 4.7.1, Windows-first, cu renderer Compatibility. Buildul actual continuă direct Milestone 22 și include pistele de test, Deathmatch, Capture the Flag, Control Points și cele două misiuni offline păstrate: `Reactor Breakout` și `Green Sector: Lost Signal`.
+**Project:** Recoil Arena  
+**Version:** Milestone 23.2  
+**Technology:** Godot 4.7.1 Standard • GDScript • Jolt Physics  
+**Updated:** August 13, 2026
 
-Milestone 23.2 comprimă progresia M0/M1/M2, încetinește M0, corectează Twins M2, mărește impactul și reculul fizic, adaugă painturi cu protecții configurabile, CTF tactic, personalități pe armă, spawn-uri sigure, Repair Kit complet și arene 10-player/6v6 mai mari și interactive. Raportul complet este în [`docs/MILESTONE_23.md`](docs/MILESTONE_23.md). Pentru predare există manualul [Markdown](docs/HANDOVER_MANUAL_M23_2.md) și [Word](docs/Recoil_Arena_Manual_Complet_M23_2.docx), plus changelogul M10–M23.2 în [Markdown](docs/CHANGELOG_M10_M23_2.md) și [Word](docs/Recoil_Arena_Changelog_M10_M23_2.docx).
+This changelog tracks the evolution of Recoil Arena across milestones and clearly separates historical changes from the final M23.2 state.
 
-Modelele vizibile nu sunt primitive. `Viking M0` și `Smoky M0` sunt încărcate din asset-urile reale furnizate separat. Box-urile din scenă sunt numai collidere invizibile și geometrie de diagnostic pentru arenă.
+The source of truth is the project folder containing `project.godot`.
 
-## Ce funcționează în acest build
+The Windows executable and archive are generated deliverables and should be verified using their version and SHA-256 hash.
 
-- controller diferențial cu accelerație înainte mai calmă pe Wasp/Viking, accelerație înapoi mai puternică și tranziție lină între sensuri;
-- mers și viraj simultan cu `W/S/A/D` sau săgeți;
-- pivotare pe loc și cerc strâns la accelerație, calibrat separat: Wasp cel mai agil, Viking mediu, Mammoth cu raza cea mai mare;
-- turelă independentă cu `Z/X` și centrare lină cu `C`;
-- camera third-person;
-- cameră third-person care urmărește yaw-ul turetei; `Q/E` o deplasează pe o orbită reală joasă-aproape / înaltă-departe;
-- nouă hărți/cursuri accesibile din meniul de luptă sau din rotația de test: pistă dreaptă, circuit, obstacole, Steelworks, Reactor Canyon, Parkour Ridge, Green Sector, Twin Bridges și Triad Foundry;
-- meniu special deschis cu `G`, separat exact în `NORMAL`, `TESTING` și `OFFLINE`; de aici alegi modul, harta și limita de kill-uri, flag-uri sau puncte;
-- Deathmatch cu zece tancuri, Capture the Flag 6v6 pe `Twin Bridges Citadel` și Control Points 6v6 pe `Triad Foundry`;
-- `Lost Signal`: arenă împădurită de 300 × 300 m, peste 60 de pini grupați în batch-uri, poteci, ruine, castel cu intrare plată de 34 m, trei scanări, doi aliați, trei switch-uri și boss Thunder cu toate supplies active;
-- Reactor Breakout durează 415 secunde și are două escorte, ambuscade, atacatori și elite M2 în fiecare fază; reactorul caută singur Repair Kit când HP-ul scade;
-- comenzi persistente pentru aliați cu `J`: Follow îi ține în două sloturi separate după player, Defend îi ancorează de reactor, iar Attack le permite să rupă formația;
-- aliați cu recuperare de traseu când se blochează, alegere automată a rutei sigure dacă playerul nu decide și un număr limitat de întăriri inamice;
-- cutii originale la scară corectă cu parașută texturată pe ambele fețe, opt corzi, colaps la aterizare, sunete originale de activare și drop zone amplasată în puncte libere;
-- pickup de supply cu ridicare și fade de două secunde, plus simboluri compacte colorate care apar numai pentru efectele active, identic pentru player și inamici;
-- HP numeric pentru player, actualizat imediat la schimbarea hull-ului, health/respawn/scor, obiectiv de extracție și viață deasupra celorlalte tancuri;
-- tabel de scor compact verde ținut cu `Tab`, cu 24 de rânduri prealocate și actualizare la 4 Hz; nu mai reconstruiește UI-ul când sunt mulți playeri;
-- auto-aim asimetric: asistență redusă stânga/dreapta și corecție mai puternică sus/jos, fără pitch mecanic al turetei;
-- telemetrie permanentă pentru hartă, viteză și distanță parcursă;
-- Smoky, Firebird, Twins, Railgun și Thunder M0/M1/M2, schimbate ciclic cu `T`;
-- Wasp, Viking și Mammoth, schimbate ciclic cu `H`;
-- cinci painturi schimbate ciclic cu `P`; fiecare resursă poate declara protecție de 5–15% împotriva uneia, a două sau a trei turete;
-- modificarea M0/M1/M2 a turetei se schimbă cu `V`, iar cea a hull-ului cu `B`; toate folosesc geometriile și texturile originale disponibile;
-- Firebird cu rotație rapidă, damage și burning reduse, con multi-target real, lumină caldă și overlay gradual roșu închis;
-- Smoky cu 12% șansă de critical damage dublu și animație electrică separată; impactul M2 folosește toate cele 25 de cadre, dar nu mai este supradimensionat;
-- Twins cu spritesheet-ul original drept proiectil complet, fără sferă procedurală albă; M0 pornește alb-albăstrui și ajunge albastru, M1 albastru spre mov, M2 păstrează vizibil movul înainte de galben;
-- Railgun M0 sky-blue, M1 turcoaz și M2 mov deschis, cu trei cadre cross-fade, două inele convergente și lumină emissive exclusiv în `MuzzlePoint`;
-- recul fizic mai lung și mai vizibil pentru Smoky și Railgun, inclusiv cu tureta laterală în aer; Railgun rămâne considerabil mai puternic;
-- tureta rămâne rigidă fără pitch vertical, iar Mammoth se leagănă mai vizibil la accelerație fără bonus de viteză;
-- șenile animate separat stânga/dreapta pe axa corectă a atlasului original pentru toate hull-urile M0/M1/M2;
-- praf dens, granular, de tip făină, emis în două puncte de-a lungul fiecărei șenile;
-- la distrugere, wreck-ul rămâne fizic și poate fi împins lent; fade-ul transparent lasă vizibile și suprafețele din interior;
-- camera interpolează atât poziția, cât și rotația/punctul privit spre spawn; tancul apare numai după terminarea tranziției;
-- respawn cu o cădere de 0,34 m și fantomă timp de două secunde: opacitate 50%, invulnerabilitate, fără foc și cu proiectile/tancuri care trec prin ea;
-- shader cu depth pre-pass pentru hull/turetă, fără dither/discard la moarte; stările live, wreck și ghost controlează explicit opacitatea tuturor suprafețelor;
-- AI cu 24 de identități, cinci personalități, target lock, line-of-sight, orbitare/flancare și anticiparea țintei; Twins/Firebird trag în mișcare, Railgun prezice ieșirea din cover, iar Thunder trage inclusiv de aproape în timp ce încearcă să iasă din propriul splash;
-- spawn-uri autorate separat pentru fiecare hartă, validate pe sol și pantă, cu respawn rotativ în DM/CTF/Control Points;
-- toate cele nouă hărți/cursuri au crates pushable sau bariere destructibile; Railgun, Smoky, Thunder și Twins le pot împinge și distruge prin același sistem de impact;
-- Twin Bridges este mărit la 180 × 220 m, are trei poduri plate fără rampa blocantă, 6v6 și drop manual al steagului cu `F`; Triad Foundry este 220 × 160 m, 6v6 și folosește trei puncte ridicate complet 3D;
-- Gold Box are șansă de 1% la drop, alertă dedicată și oferă 1000 currency demonstrativă; Repair Kit repară instant 30%, apoi restul până la full în 7 secunde și se întrerupe la damage;
-- optimizări pentru AI, HUD, telemetrie, Firebird pooling și pădure grupată în șase MultiMesh-uri globale;
-- opțiunea separată `Light from the tank` pentru luminile armelor; intensitatea Smoky/Twins/Firebird/Railgun este redusă independent de `Dynamic lighting`;
-- sunet ambiental și motor legacy cu idle, clip de accelerație redat complet și crossfade gradual în moving loop;
-- collider teşit, tracțiune pe pantă și rampă accesibilă;
-- arenă texturată cu asfalt, beton și oțel;
-- panou `F2` cu zece opțiuni grafice și cinci canale audio persistente: Master, Music, Effects, Engine și Voice; implicit sunetul este mai puternic;
-- efect de impact redat din spritesheet-ul original frame-by-frame;
-- țintă Viking dinamică pentru testarea împingerii;
-- resetare cu `R`;
-- HUD și collidere de diagnostic cu `F3`;
-- profilul data-driven `classic_tanki`.
+> Historical values that were later rebalanced are described as part of the project's evolution.  
+> Current values are defined by Milestone 23.2 and the shipped `.tres` resources.
 
-## Cerințe
+---
 
-1. Windows 10/11 pe 64 de biți.
-2. Godot 4.7.1 Standard, fără .NET.
-3. Pentru regenerarea modelelor din `.3ds`: Node.js 22+ și repository-ul `TO-Assets` descărcat local.
+## Milestone 10 — Handling, Weapon Feedback and First Stable Benchmark
 
-Descarcă Godot 4.7.1 Standard pentru Windows, extrage arhiva și deschide `project.godot`. Nu există instalare și nu este necesar Visual Studio.
+- Viking received tighter turning while accelerating, smoother forward acceleration, stronger reverse acceleration and smoother transitions between forward and reverse.
+- Throttle release and coasting were separated from momentum preservation when landing.
+- Added a repeatable benchmark for turning radius and speed retention after ramps:
+  - `tests/milestone10_handling_benchmark.gd`
+- Contact pushing received a controlled target-speed system to prevent both deadlocks and unrealistic target launches.
+- Original `.3ds` supply boxes were normalized to meters.
+- The parachute received its original exterior and interior textures.
+- Firebird received a smaller flame envelope without rewriting its magazine behavior.
+- Twins received faster turret rotation and a lighter blue electric projectile.
+- Railgun received:
+  - Piercing through aligned targets.
+  - Controlled 2.5-second fade.
+  - Visible recoil transferred to the hull.
+- AI received pre-contact separation behavior to reduce stuck bot clusters.
+- Death effects began using the complete explosion, shockwave and smoke asset set with the original frame counts.
 
-## Pornire rapidă
+### Representative Files / Tests
 
-Dacă arhiva conține `build/windows/RecoilArena.exe`, aceea este varianta Windows exportată și pornește direct prin dublu-click. Windows SmartScreen poate afișa un avertisment deoarece prototipul nu este semnat digital.
+- `tank_controller.gd`
+- `hitscan_weapon.gd`
+- `powerup_pickup.gd`
+- `combat_bot_controller.gd`
+- `milestone10_test.gd`
 
-Pentru dezvoltare și reglarea fizicii, deschide proiectul în editorul Godot:
+---
 
-Din Command Prompt, în folderul proiectului:
+## Milestone 11 — Tracks, Supply Lifecycle, Respawn and Convoy
 
-```bat
-"C:\Tools\Godot\Godot_v4.7.1-stable_win64.exe" --editor --path .
-```
+- Track atlases were animated along the actual tread axis.
+- Track surfaces were detected and preserved separately by the visual assembler.
+- Burn and death effects became overlays applied over original materials instead of replacing them with black materials.
+- Weapon recoil began moving the hull and triggering a recovery window without independently pitching the turret.
+- Railgun received:
+  - Charge positioning at the muzzle.
+  - Two core planes.
+  - Blur layers.
+  - Three intertwined visual strands.
+- Repair Kit received:
+  - Original supply box and drop-zone assets.
+  - Gradual healing.
+  - Healing interruption when taking damage.
+- Pickup objects and drop zones received a shared two-second pickup/fade animation.
+- HUD received icons and timers for all four supplies.
+- The player received the complete:
+  - Death → Respawn flow.
+- Reactor Breakout received:
+  - North escort phase.
+  - Service defence.
+  - Automatic continuation.
+  - Extraction defence.
+  - `Follow`, `Defend` and `Attack` orders through the `J` key.
 
-În editor apasă `F6`/`F5`, apoi confirmă importul inițial al asset-urilor. Prima importare poate dura câteva secunde.
+---
 
-Poți porni direct jocul astfel:
+## Milestone 12 — Rigid Turret, Weapon Effects and Dynamic Convoy
 
-```bat
-"C:\Tools\Godot\Godot_v4.7.1-stable_win64.exe" --path .
-```
+- The vertical turret recoil state was permanently removed.
+- Firing no longer lifts or independently tilts the turret relative to the hull.
+- Every tank received track-dust emitters linked to ground contact.
+- Smoky M0/M1 received an exact **12% chance** to deal double critical damage.
+- Firebird received:
+  - Timed burning damage.
+  - Gradual hot-red burn overlay.
+- Railgun received:
+  - Increased damage.
+  - Stronger impact.
+  - Three-texture charge animation.
+  - Dynamic lighting.
+  - Narrow beam preserved.
+- Wasp received reduced physical reaction to impacts without reducing weapon damage.
+- Every supply received a dedicated activation sound.
+- Destroyed tanks received cracked/rust atlas materials instead of becoming completely black.
+- Convoy received:
+  - Visual reactor marker.
+  - Authored drop points.
+  - Respawn near the reactor.
+  - Multi-role enemies capable of re-entering combat.
 
-Testul automat al milestone-ului se rulează astfel:
+---
 
-```bat
-"C:\Tools\Godot\Godot_v4.7.1-stable_win64.exe" --headless --path . --script res://tests/integration_test.gd
-```
+## Milestone 13 — Hull Classes, Graphics Options and Clearer Game Modes
 
-Rezultatul corect se termină cu `RECOIL ARENA INTEGRATION TEST PASSED`. Testul verifică modelele reale, contactul cu solul, mersul, pivotarea, comenzile simultane înainte/înapoi, tureta, centrarea, raycast-ul Smoky, impulsul și rotația produsă de o lovitură laterală.
+- Wasp, Viking and Mammoth received differentiated:
+  - Acceleration.
+  - Turning radius.
+  - Mass.
+  - Reverse speed.
+- Changing the hull updates maximum HP while preserving the current health percentage.
+- `Light from the tank` became a separate graphics option from global dynamic lighting.
+- Weapon light intensity was reduced to prevent paint colors from being washed out.
+- Firebird received:
+  - Larger magazine.
+  - Adjusted direct DPS and burning DPS.
+  - Lighting applied to the flame volume.
+  - Removal of the white ribbon effect.
+- Railgun received:
+  - More visible hull movement.
+  - Thinner visual filaments.
+- Track dust was moved underneath both tracks instead of spawning from the center of the tank.
+- Destroyed tanks no longer accept player input and can no longer fire.
+- Death fade replaced instant disappearance.
+- Steelworks became a flat Deathmatch arena.
+- Parkour Ridge entered the testing rotation.
+- Convoy received two escorts with separate formation slots and persistent order status.
+- The `Tab` scoreboard began tracking registered players and bots.
 
-Benchmarkul separat pentru accelerație și împingere:
+---
 
-```bat
-"C:\Tools\Godot\Godot_v4.7.1-stable_win64.exe" --headless --path . --script res://tests/handling_benchmark.gd
-```
+## Milestone 14 — Complete M1 Progression, Parkour and Visual Stabilization
 
-Milestone 23 păstrează reculul și camera acceptate în M22; schimbările sunt concentrate pe balans, vizibilitatea Twins, impactul asupra țintei, AI, spawn-uri și arene.
+- All available M0/M1 hull and turret combinations were validated using real meshes and live materials.
+- Live materials remained in the opaque depth pass while fading was separated from the live state.
+- Turning speeds were recalibrated between the overly wide M12 tuning and overly tight M13 tuning.
+- Firebird received slightly larger, more readable frames without restoring the oversized flame cone.
+- Twins glow and Smoky muzzle flash were reduced.
+- Railgun received clearer:
+  - Hull nudge.
+  - Whole-hull rocking on Wasp.
+  - No independent turret pitch.
+- Parkour received:
+  - Tabletop section.
+  - Split approach.
+  - Wide bridge.
+  - Finish chicane.
+- `Follow` anchored both allied tanks into formation.
+- The reactor remained part of arena collision while preventing hulls from permanently roadblocking it.
+- The scoreboard became a proper readable grid with participant names.
 
-Benchmarkul Milestone 10 pentru viraj și rampă:
+---
 
-```bat
-"C:\Tools\Godot\Godot_v4.7.1-stable_win64.exe" --headless --path . --script res://tests/milestone10_handling_benchmark.gd
-```
+## Milestone 15 — M0/M1/M2 Progression and Physics Polish
 
-Benchmarkul măsoară separat cercul la accelerație și păstrarea vitezei orizontale după aterizarea de pe rampă.
+- Real M2 models and textures were imported and validated for:
+  - Wasp.
+  - Viking.
+  - Mammoth.
+  - All turrets available at the time.
+- **108 M0/M1/M2 hull–turret combinations** were validated without synthetic recoloring.
+- Hull HP differences were compressed compared with previous tuning.
+- Maximum speeds were reduced to create a heavier tank feel.
+- Mammoth received stronger visual body movement during acceleration without receiving a speed bonus.
+- Smoky received:
+  - Slower reload in this tuning stage.
+  - More restrained impact.
+  - Clearer individual recoil.
+- Smoky values were later rebalanced again in subsequent milestones.
+- Railgun received increased:
+  - Damage.
+  - Impact.
+  - Charge intensity.
+  - Angular recoil.
+- Railgun recoil behavior was differentiated according to hull mass.
+- Firebird, Smoky and Twins received modification-specific turret rotation speeds.
+- Railgun preserved its narrow textured beam and three-frame charge system.
+- Granular track dust received two emission points per track.
+- Spawn ghost, supply drops, fading and physical explosion behavior were consolidated.
 
-Verificările Milestone 20 pentru voice-over, Thunder, Railgun, Twins, auto-aim, supplies, AI și castelul offline:
+---
 
-```bat
-"C:\Tools\Godot\Godot_v4.7.1-stable_win64.exe" --headless --path . --script res://tests/milestone20_test.gd
-```
+## Milestone 16 — Optimization, Respawn States and First Complete Green Sector
 
-Verificările Milestone 23 pentru balans, AI, spawn-uri, arene, CTF manual drop și Repair Kit:
+- Scoreboard switched to **24 preallocated rows** updated at **4 Hz**, avoiding unnecessary UI churn.
+- `F2` received persistent volume controls for:
+  - Master.
+  - Music.
+  - Effects.
+  - Engine.
+  - Voice.
+- Death now applies weapon-dependent impulse and torque followed by a physical wreck and fade.
+- Camera received a **1.35-second transition** toward the spawn location.
+- Respawn ghost became:
+  - Invulnerable.
+  - Unable to fire.
+  - Pass-through.
+- M0/M1/M2 progression was compressed and calibrated independently for hulls and turrets.
+- AI received:
+  - M2 equipment.
+  - Obstacle feelers.
+  - Trigger release when no living target exists.
+- Reactor Breakout received:
+  - Waves.
+  - Ambushes.
+  - Phase-based elite enemies.
+- Green Sector became a complete offline mission featuring:
+  - Exploration.
+  - Collectibles.
+  - Patrols.
+  - Extraction.
 
-```bat
-"C:\Tools\Godot\Godot_v4.7.1-stable_win64.exe" --headless --path . --script res://tests/milestone23_test.gd
-```
+---
 
-Benchmarkurile fizice păstrate pentru viraj, parkour și progresia Convoy:
+## Milestone 17 — Combat Feedback and Expanded Green Sector
 
-```bat
-"C:\Tools\Godot\Godot_v4.7.1-stable_win64.exe" --headless --path . --script res://tests/milestone13_handling_benchmark.gd
-"C:\Tools\Godot\Godot_v4.7.1-stable_win64.exe" --headless --path . --script res://tests/milestone13_parkour_benchmark.gd
-"C:\Tools\Godot\Godot_v4.7.1-stable_win64.exe" --headless --path . --script res://tests/convoy_progression_benchmark.gd
-```
+- Smoky M2 preserved its 25-frame atlas at a smaller visual scale.
+- Smoky critical hits received a separate electrical effect.
+- Auto-aim began sampling visible hull and turret points.
+- Twins became brighter and fully opaque.
+- Twins M2 received a purple start before transitioning to yellow.
+- Firebird preserved more of its source color while receiving a stronger burn overlay.
+- Death/respawn received:
+  - `0.34 m` drop.
+  - Two-second respawn ghost.
+  - Look-target interpolation.
+- HUD and billboards displayed active supplies.
+- Convoy was reduced to two initial enemy contacts and received Repair Kit searching behavior.
+- Green Sector expanded to approximately **300 × 300 meters**, including:
+  - Forest.
+  - Paths.
+  - Pond.
+  - Camp.
+  - Quarry.
+  - Bunker.
+  - Relay.
+  - Staged progression.
 
-Rezultatele acestor benchmarkuri trebuie recalculate după balansul M16; scripturile sunt păstrate tocmai pentru comparații repetabile între profile.
+---
 
-## Controale
+## Milestone 18 — Humanized AI, Solid Wrecks and Scanning
 
-| Acțiune | Taste |
-|---|---|
-| Înainte / înapoi | `W/S` sau `↑/↓` |
-| Hull stânga / dreapta | `A/D` sau `←/→` |
-| Turelă stânga / dreapta | `Z/X` |
-| Centrează tureta | `C` |
-| Cameră aproape-jos / departe-sus | `Q/E` |
-| Schimbă turelă: Smoky / Firebird / Twins / Railgun / Thunder | `T` |
-| Schimbă hull: Wasp / Viking / Mammoth | `H` |
-| Schimbă paint: Forest / Arctic / Ember / Amethyst / Graphite | `P` |
-| Comutare turelă M0 / M1 / M2 | `V` |
-| Comutare hull M0 / M1 / M2 | `B` |
-| Deschide / închide meniul de mod, hartă și limită | `G` |
-| Schimbă ordinul aliatului: Follow / Defend / Attack | `J` |
-| Ține deschis tabelul de scor | `Tab` |
-| Schimbă harta de test | `M` |
-| Trage | `Space` |
-| Lasă steagul CTF purtat pe jos | `F` |
-| Resetează tancul | `R` |
-| Setări grafice și sunet | `F2` |
-| Diagnostic | `F3` |
+- Wrecks remain physically solid during explosion and fading.
+- Ghost state is exclusively used for respawning.
+- Auto-aim was reduced to partial correction.
+- Each bot received an individual:
+  - Detection range.
+  - Line-of-sight system.
+  - Distance-based aim error.
+- Convoy allies received guard scanning without firing between waves.
+- Maps received additional walls and cover without blocking central routes.
+- Every Green Sector signal part received:
+  - **4.5-second scanning interaction**.
+  - Reduced movement speed while scanning.
+  - Progress decay after leaving the interaction area.
+- Supply HUD positioning was reorganized and stabilized.
 
-## Regenerarea asset-urilor locale
+---
 
-Asset-urile neverificate juridic nu se comit în Git. Pentru a le genera din copia ta locală `TO-Assets`:
+## Milestone 19 — Wreck Shader, AI Optimization and Castle Warden
 
-```bat
-cd tools
-npm.cmd install
-node import_to_assets.cjs --source "C:\cale\catre\TO-Assets" --project ".."
-cd ..
-```
+- Death fading moved to an alpha shader with depth pre-pass and destroyed texture atlas.
+- Twins M2 projectile position was moved further left.
+- Railgun began illuminating three internal barrel depths.
+- Firebird became a true multi-target cone weapon.
+- AI received:
+  - Immediate reaction to damage.
+  - Team alerts.
+  - Local patrol behavior.
+- Obstacle avoidance was cached.
+- Firebird received object pooling.
+- UI and telemetry updates were throttled.
+- Green Sector forest rendering moved to six `MultiMesh` batches.
+- Convoy expanded to:
+  - Five attackers.
+  - Waves attacking from two angles.
+  - M2 elite enemies.
+- Green Sector received:
+  - Castle.
+  - Companion.
+  - Castle Warden.
+  - Active supplies.
 
-`npm.cmd` este intenționat folosit în loc de `npm`, pentru a evita eroarea PowerShell `running scripts is disabled on this system`.
+---
 
-Unealta:
+## Milestone 20 — Thunder, Voice and Interactive Castle
 
-- copiază separat fișierele originale folosite;
-- convertește `.3ds` în `.glb`;
-- normalizează scara la metri;
-- păstrează conversia de axe Z-up → Y-up;
-- elimină offseturile mari ale modelelor vechi;
-- transformă `mount` și `muzzle01` în markere invizibile;
-- nu modifică sursa `TO-Assets`.
+- Regenerated **23 PCM16 voice-over clips**.
+- Voice clips use the dedicated `Voice` audio bus.
+- English subtitles were added.
+- Thunder M0/M1/M2 was introduced with:
+  - Models.
+  - Textures.
+  - Muzzle effects.
+  - Impact effects.
+  - Audio.
+  - Direct damage.
+  - LOS-based splash damage.
+  - Close-range self-damage.
+- Supply status UI became a compact glyph and duration strip.
+- Horizontal auto-aim correction was reduced while stronger vertical correction was preserved.
+- Railgun charge was completely rebuilt around `MuzzlePoint` with:
+  - Cross-fade.
+  - Rings.
+- Twins M1 was brightened.
+- Twins M2 received a **purple → yellow** transition with no red starting phase.
+- AI received:
+  - Dodging.
+  - Fighting retreat behavior.
+  - Weapon-dependent target leading.
+- Castle ramps were removed.
+- The flat castle entrance was widened.
+- Interactive switches were added:
+  - `HORN`
+  - `DISCO`
+  - `LOOT`
+- Castle Warden was completed using:
+  - Mammoth M2.
+  - Thunder M2.
 
-## Unde se reglează condusul
+---
 
-Toate valorile principale sunt în:
+## Milestone 21 — Battle Menu, CTF, Control Points and Systemic Supplies
+
+- Added the battle menu with three categories:
+  - Normal.
+  - Testing.
+  - Offline.
+- CTF was added to Twin Bridges.
+- Control Points was added to Triad Foundry.
+- Both modes received team-based objectives.
+- AI received supply utility decision-making while continuing to participate in combat.
+- Twins, Railgun and Thunder received additional balancing for:
+  - Effects.
+  - Reload.
+  - Self-damage.
+- Repair Kit received **30% instant healing**.
+- Tank pushing received mass-ratio calculations.
+- Wrecks became slowly pushable.
+- Gold Box received:
+  - Original assets.
+  - `1%` drop chance.
+  - Alert.
+  - Currency placeholder.
+- Reactor Breakout and Green Sector were extended with additional duration and chapters.
+
+---
+
+## Milestone 22 — Original Assets, Muzzle Obstruction and Expanded Operations
+
+- Integrated original:
+  - CTF flags.
+  - CTF sounds.
+  - Control Point sounds.
+  - Gold Box siren.
+- Thunder received original effects for each modification level.
+- Twins removed its procedural core.
+- The original projectile asset became the complete projectile visual.
+- Muzzle obstruction prevents:
+  - Flash through walls.
+  - Projectiles through walls.
+  - Beams through walls.
+- Tank contact stopped overwriting velocity during low-speed movement.
+- The engine acceleration audio clip now plays completely before transitioning into the movement loop.
+- AI received:
+  - Weapon-specific reactions.
+  - Cover sampling.
+  - Supply utility logic.
+  - Two-stage stuck recovery.
+- CTF and Control Point maps received more open routes.
+- Problematic Green Sector spawn locations were projected onto the ground.
+- Green Sector II and Operation Blackout were prototyped.
+- Both operations were later removed from the playable build because they did not meet the desired quality level.
+- Added deterministic PCK builder.
+- Added embedded PCK structure verification.
+
+---
+
+# Milestone 23.0 — Balance, AI Personalities, Large Arenas and Complete Repair Kit
+
+- M0 became more competitive.
+- M1/M2 progression differences were compressed.
+- Firebird direct damage and burn damage were reduced.
+- Smoky reload speed was increased.
+- Railgun turret rotation was slowed down.
+- Thunder turret rotation was increased.
+- Physical impact from all weapons was increased.
+- Twins received:
+  - Fully opaque projectiles.
+  - Brighter projectiles.
+  - Distinct M0/M1/M2 color palettes.
+- AI received:
+  - **24+ bot identities**.
+  - Five personality profiles.
+  - Separate tactics for Firebird.
+  - Separate tactics for Twins.
+  - Separate tactics for Railgun.
+  - Separate tactics for Thunder.
+- Thunder remains capable of firing at close range while attempting to retreat out of its own splash radius.
+- Spawn points were authored independently for each map.
+- Spawn points were validated against terrain and slopes.
+- Deathmatch increased to **10 participants**.
+- CTF and Control Points increased to **6v6**.
+- Green Sector received:
+  - Additional allies.
+  - Additional objectives.
+- The two low-quality prototype operations were removed from the menu.
+- Repair Kit received:
+  - **30% instant healing**.
+  - Gradual healing to full HP over **7 seconds**.
+  - Healing interruption when taking damage.
+- All maps received pushable and destructible props.
+
+---
+
+# Milestone 23.1 — Clean Textures, 3D Objectives and Current-Map Respawn
+
+- Distorted Tanki models/textures previously used on walls and objectives were removed.
+- Map concrete and metal materials were replaced with **CC0 Poly Haven textures**.
+- Shared map materials were centralized in:
+  - `map_materials.gd`
+- CTF removed every ramp, deck and collider from the immediate flag area.
+- Twin Bridges bridge surfaces remain flat.
+- Control Points replaced the distorted Tanki objective with a custom 3D structure consisting of:
+  - Pedestal.
+  - Ring.
+  - Beacon.
+  - Capture top/cap.
+- Twins colors were finalized as:
+  - **M0:** white → light blue.
+  - **M1:** blue → purple.
+  - **M2:** purple → yellow.
+- Twins M2 uses a smooth **0.34-second cross-fade**.
+- Testing and Offline modes now recalculate respawn positions from the currently active map.
+- Common paths such as:
+  - `COURSE_MAP_IDS`
+  - `_resolve_bot_spec`
+  - Other shared logic
+  were consolidated to remove duplicated code.
+- Unused Convoy branches were removed.
+- Runtime assets with no remaining users were removed.
+
+---
+
+# Milestone 23.2 — AI Target Priority, Tactical CTF, Paints and Natural Physics
+
+## M0 Balance
+
+### Viking M0
+
+- Acceleration: `4.10`
+- Maximum speed: `10.9 m/s`
+- Reverse speed: `7.9 m/s`
+
+### Wasp M0
+
+- Acceleration: `5.05`
+- Maximum speed: `13.2 m/s`
+- Reverse speed: `9.1 m/s`
+
+### Mammoth M0
+
+- Acceleration: `2.15`
+- Maximum speed: `5.45 m/s`
+- Reverse speed: `4.4 m/s`
+
+M1 and M2 remain progressively faster and stronger in an ordered progression.
+
+---
+
+## AI Target Priority
+
+- `receive_alert()` no longer blindly replaces the current target with the attacker.
+- Added `_alert_should_replace_target()`.
+- Bots preserve their nearby target when receiving damage from a distant enemy.
+- Target switching now occurs only when:
+  - The new threat is significantly closer.
+  - The previous target has been lost.
+- This prevents bots from abandoning an immediate close-range threat just because another tank damaged them from far away.
+
+---
+
+## Tactical CTF AI
+
+CTF bots are now divided into specialized tactical roles:
+
+- Carrier.
+- 1–2 escorts.
+- Returner / defender.
+- Attackers.
+
+### Flag Carrier
+
+- The carrier attempts to deliver the enemy flag when its own team flag is safely at base.
+- If the team's own flag is missing, the carrier moves to and holds a safer position inside its own half of the map.
+
+### Escorts
+
+- Only one or two bots actively escort the carrier.
+- Escorts remain near the carrier or defensive areas without causing the entire team to form a single protection blob.
+
+### Returner / Defender
+
+- Only one dedicated returner tracks:
+  - The enemy flag carrier.
+  - The team's own dropped flag.
+
+### Attackers
+
+- Remaining bots continue attacking the enemy base.
+- The entire team no longer abandons offensive pressure simply because one teammate is carrying the flag.
+
+---
+
+## Paint System
+
+Added:
+
+- `TankPaintProfile`
+- `PaintLoadoutController`
+
+The `P` key cycles between:
+
+- Forest Guard.
+- Arctic Shield.
+- Ember Coat.
+- Amethyst Matrix.
+- Graphite Plating.
+
+Each paint defines **1–3 turret-family protections** between **5% and 15%**.
+
+Protection is applied centrally through:
+
+`TankController.apply_damage()`
+
+The same protection path applies to:
+
+- Direct damage.
+- Splash damage.
+- Burning damage.
+
+Bots also receive varied paint loadouts.
+
+The scoreboard displays each tank's paint ID.
+
+---
+
+## Physics, Camera and Death
+
+- Hull recoil received a common gain multiplier of:
+
+  `1.16`
+
+- Incoming physical impact received a common gain multiplier of:
+
+  `1.12`
+
+- Gravity remains completely normal.
+- No gravity hacks are used for recoil or death behavior.
+- Camera and turret pivot positioning now follow the imported:
+
+  `TurretMount`
+
+- Mammoth's third-person camera is now correctly centered around its turret.
+- The separate rigid physical turret collider was removed.
+- The turret damage hitbox remains active.
+- Friction increased to:
+
+  `0.24`
+
+- Reported contacts increased to:
+
+  `24`
+
+- Stabilization is relaxed during tank-to-tank contact.
+- Tanks can interact more naturally when climbing over another hull.
+- On death:
+  - Player input is removed.
+  - Velocity is **not** instantly set to zero.
+  - Linear momentum is partially preserved.
+  - Angular momentum is partially preserved.
+  - Momentum then decays progressively.
+- Explosion forces apply:
+  - Lift.
+  - Off-center torque.
+- The wreck shakes and settles naturally under normal gravity.
+
+---
+
+## Code, Tests and Packaging
+
+- Duplicate AI raycasts were unified into:
+
+  `_ray_reaches_tank()`
+
+- Duplicate muzzle synchronization logic was unified into:
+
+  `_sync_muzzle_point()`
+
+- Final duplicate-code audit reports:
+
+  **0 clones**
+
+  using a threshold of:
+
+  - 10 lines.
+  - 70 tokens.
+
+- PCK builder regenerates:
+
+  `global_script_class_cache.cfg`
+
+  from the current source files.
+
+- Syntax validation passes for:
+
+  **69 GDScript files**
+
+- Static contract validation passes:
+
+  **119 checks**
+
+- Asset verification passes for:
+
+  **199 referenced resources**
+
+  and:
+
+  **110 imported products**
+
+- Milestone 23 tests were extended to cover:
+  - Slower M0 handling.
+  - CTF tactical roles.
+  - Paint protections.
+- The project now includes:
+  - Complete project handover documentation.
+  - Consolidated M10–M23.2 changelog.
+
+---
+
+# New Files in M23.2
 
 ```text
-config/tanks/classic_tanki.tres
-```
+scripts/tanks/tank_paint_profile.gd
+scripts/tanks/paint_loadout_controller.gd
 
-Nu modifica direct controllerul pentru reglaje obișnuite. Ajustează profilul și testează separat accelerația, virajul, frânarea, stabilitatea, senzația de greutate, reculul și coliziunile.
+config/paints/forest.tres
+config/paints/arctic.tres
+config/paints/ember.tres
+config/paints/amethyst.tres
+config/paints/graphite.tres
 
-## Structura tancului
-
-```text
-TankRoot (RigidBody3D)
-├── HullCollider
-├── TankVisuals
-│   └── HullVisual (asset real, încărcat la runtime)
-├── TurretPivot
-│   ├── TurretVisual (asset real, încărcat la runtime)
-│   ├── MuzzlePoint
-│   └── Weapon
-├── CameraPivot
-├── GroundCheck
-└── DebugVisuals
-```
-
-Partea vizuală poate fi înlocuită fără rescrierea fizicii.
-
-## Hărțile de test
-
-Arena folosește trei texturi clasice locale: asfalt pentru sol, beton pentru rampe și oțel pentru obstacole. `M` schimbă instantaneu între:
-
-1. pista dreaptă de 280 m pentru top speed, accelerație, frânare și împingere;
-2. circuitul circular pentru viraj constant, aderență și derapaj;
-3. traseul cu rampe de două înclinații, slalom, denivelări și pod îngust.
-4. Parkour Ridge, cu o creastă lină fără muchie verticală, valuri late și un pod ridicat verificat fizic.
-
-Schimbarea hărții resetează poziția și vitezele ambelor tancuri. `R` resetează pe harta curentă.
-
-## Modurile de luptă
-
-- `Deathmatch`: zece tancuri în free-for-all pe Steelworks 168 × 168 m, cu spawn-uri separate, culoare de flank și props interactive.
-- `Convoy Ambush 2.0`: escortezi reactorul pe un culoar central liber. Deschiderea păstrează doi atacatori, dar valurile cresc până la cinci și fiecare fază introduce un elite M2.
-- `Offline Mission — Green Sector: Lost Signal`: explorezi o hartă de 300 × 300 m, găsești un companion, deschizi castelul pe intrarea plată, activezi HORN/DISCO/LOOT și învingi un Warden Thunder cu toate supplies active.
-- În modurile de luptă cad aleator cutiile originale cu parașută și drop zone: `2× DMG`, `2× ARMOR`, `+20% SPEED` și `Repair Kit`.
-
-Wasp, Viking și Mammoth M1/M2 sunt importate din directoarele originale `Hulls/<nume>/m1` și `m2`; turetele au același flux. Modificările folosesc details/lightmap reale și nu sunt recolorări sintetice ale M0.
-
-Fluxul complet pentru adăugarea unei noi texturi, importul unei geometrii de hartă și construirea colliderelor este în [`docs/MAP_TEXTURE_WORKFLOW.md`](docs/MAP_TEXTURE_WORKFLOW.md). Fișierele `.tara` nu sunt texturi și nu se importă direct în Godot; ele trebuie inspectate/extrase separat, iar geometria rezultată trebuie convertită în `.glb`.
-
-## Modifică singur proiectul
-
-Ghidul practic, de la reglarea hull-ului și adăugarea turetelor până la debugging și exportul `.exe`, este în [`docs/TUTORIAL_MODIFICARE_PROIECT.md`](docs/TUTORIAL_MODIFICARE_PROIECT.md).
-
-## Statut juridic al asset-urilor
-
-Codul acestui prototip este scris de la zero. Asset-urile Tanki din `TO-Assets` au statut de licență neconfirmat și sunt incluse numai pentru prototip local privat. Nu le urca în repository și nu distribui buildul până la obținerea unei permisiuni clare sau înlocuirea lor. Vezi `THIRD_PARTY_NOTICES.md` și `docs/ASSET_REGISTRY.md`.
+docs/HANDOVER_MANUAL_M23_2.md
+docs/CHANGELOG_M10_M23_2.md
