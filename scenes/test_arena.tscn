@@ -1,4 +1,4 @@
-[gd_scene load_steps=30 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/tank/tank.tscn" id="1_tank"]
 [ext_resource type="Script" path="res://scripts/camera/third_person_camera.gd" id="2_camera"]
@@ -6,9 +6,6 @@
 [ext_resource type="Script" path="res://scripts/audio/arena_ambient_audio.gd" id="4_ambient"]
 [ext_resource type="Script" path="res://scripts/settings/arena_graphics_controller.gd" id="5_graphics"]
 [ext_resource type="PackedScene" path="res://scenes/ui/graphics_settings_panel.tscn" id="6_graphics_panel"]
-[ext_resource type="Texture2D" path="res://assets/local_generated/maps/test_arena/asphalt.jpg" id="7_asphalt"]
-[ext_resource type="Texture2D" path="res://assets/local_generated/maps/test_arena/concrete.jpg" id="8_concrete"]
-[ext_resource type="Texture2D" path="res://assets/local_generated/maps/test_arena/steel.jpg" id="9_steel"]
 [ext_resource type="Script" path="res://scripts/ui/reload_bar.gd" id="10_reload"]
 [ext_resource type="Script" path="res://scripts/maps/test_course_manager.gd" id="11_courses"]
 [ext_resource type="Script" path="res://scripts/gameplay/game_mode_manager.gd" id="12_modes"]
@@ -31,45 +28,6 @@ ambient_light_color = Color(0.58, 0.67, 0.72, 1)
 ambient_light_energy = 0.72
 reflected_light_source = 2
 tonemap_mode = 2
-
-[sub_resource type="StandardMaterial3D" id="GroundMaterial"]
-albedo_texture = ExtResource("7_asphalt")
-roughness = 0.92
-uv1_scale = Vector3(14, 14, 14)
-
-[sub_resource type="PlaneMesh" id="GroundMesh"]
-material = SubResource("GroundMaterial")
-size = Vector2(60, 60)
-subdivide_width = 30
-subdivide_depth = 30
-
-[sub_resource type="BoxShape3D" id="GroundShape"]
-size = Vector3(60, 1, 60)
-
-[sub_resource type="StandardMaterial3D" id="RampMaterial"]
-albedo_texture = ExtResource("8_concrete")
-roughness = 0.9
-uv1_scale = Vector3(2.5, 2.5, 2.5)
-
-[sub_resource type="BoxMesh" id="RampMesh"]
-material = SubResource("RampMaterial")
-size = Vector3(6, 0.55, 8)
-
-[sub_resource type="BoxShape3D" id="RampShape"]
-size = Vector3(6, 0.55, 8)
-
-[sub_resource type="StandardMaterial3D" id="BarrierMaterial"]
-albedo_texture = ExtResource("9_steel")
-metallic = 0.18
-roughness = 0.75
-uv1_scale = Vector3(2, 2, 2)
-
-[sub_resource type="BoxMesh" id="BarrierMesh"]
-material = SubResource("BarrierMaterial")
-size = Vector3(3, 2.5, 3)
-
-[sub_resource type="BoxShape3D" id="BarrierShape"]
-size = Vector3(3, 2.5, 3)
 
 [sub_resource type="StyleBoxFlat" id="PanelStyle"]
 bg_color = Color(0.02, 0.035, 0.045, 0.88)
@@ -120,6 +78,7 @@ directional_shadow_max_distance = 80.0
 
 [node name="AmbientAudio" type="AudioStreamPlayer" parent="."]
 volume_db = -15.0
+bus = &"Music"
 script = ExtResource("4_ambient")
 ambient_sound_path = "res://assets/local_generated/audio/ambient/ambient.mp3"
 
@@ -127,54 +86,6 @@ ambient_sound_path = "res://assets/local_generated/audio/ambient/ambient.mp3"
 script = ExtResource("11_courses")
 player_path = NodePath("../Player")
 target_path = NodePath("../Target")
-asphalt_texture_path = "res://assets/local_generated/maps/test_arena/asphalt.jpg"
-concrete_texture_path = "res://assets/local_generated/maps/test_arena/concrete.jpg"
-steel_texture_path = "res://assets/local_generated/maps/test_arena/steel.jpg"
-
-[node name="Ground" type="StaticBody3D" parent="ArenaGeometry"]
-collision_layer = 1
-collision_mask = 3
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="ArenaGeometry/Ground"]
-position = Vector3(0, -0.5, 0)
-shape = SubResource("GroundShape")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="ArenaGeometry/Ground"]
-mesh = SubResource("GroundMesh")
-
-[node name="Ramp" type="StaticBody3D" parent="ArenaGeometry"]
-position = Vector3(-8, 0.65, -5)
-rotation = Vector3(0.20944, 0, 0)
-collision_layer = 1
-collision_mask = 3
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="ArenaGeometry/Ramp"]
-shape = SubResource("RampShape")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="ArenaGeometry/Ramp"]
-mesh = SubResource("RampMesh")
-
-[node name="BarrierLeft" type="StaticBody3D" parent="ArenaGeometry"]
-position = Vector3(-9, 1.25, -16)
-collision_layer = 1
-collision_mask = 3
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="ArenaGeometry/BarrierLeft"]
-shape = SubResource("BarrierShape")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="ArenaGeometry/BarrierLeft"]
-mesh = SubResource("BarrierMesh")
-
-[node name="BarrierRight" type="StaticBody3D" parent="ArenaGeometry"]
-position = Vector3(9, 1.25, -16)
-collision_layer = 1
-collision_mask = 3
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="ArenaGeometry/BarrierRight"]
-shape = SubResource("BarrierShape")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="ArenaGeometry/BarrierRight"]
-mesh = SubResource("BarrierMesh")
 
 [node name="Player" parent="." instance=ExtResource("1_tank")]
 position = Vector3(0, 0.08, 9)
@@ -229,7 +140,7 @@ theme_override_constants/margin_bottom = 10
 [node name="Text" type="Label" parent="HUD/ControlsPanel/Margin"]
 theme_override_colors/font_color = Color(0.84, 0.94, 0.91, 1)
 theme_override_font_sizes/font_size = 14
-text = "WASD / săgeți: hull    Z/X: turelă    C: centrează    Q/E: cameră    Space: foc\nT: turelă    H: hull    V/B: M0/M1    G: mod    J: Follow/Defend/Attack    TAB: statistici    M: pistă"
+text = "WASD / arrows: hull    Z/X: turret    C: centre    Q/E: camera    Space: fire\nT: turret    H: hull    P: paint    V/B: M0/M1/M2    F: drop flag    G: mode    TAB: stats    M: course"
 
 [node name="ReloadBar" type="PanelContainer" parent="HUD"]
 anchors_preset = 7

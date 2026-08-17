@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
+render_mode depth_prepass_alpha, cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D paint_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D lightmap_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -17,6 +17,7 @@ uniform sampler2D destroyed_texture : source_color, filter_linear_mipmap_anisotr
 uniform float destroyed_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float burn_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float death_fade_amount : hint_range(0.0, 1.0) = 0.0;
+uniform float spawn_ghost_amount : hint_range(0.0, 1.0) = 0.0;
 
 varying float track_side;
 
@@ -25,15 +26,9 @@ void vertex() {
 }
 
 void fragment() {
-	// A blended ALPHA output forced every hull and turret into Godot's
-	// transparent sorting pass. Overlapping parts (especially Railgun) then
-	// appeared to vanish depending on camera angle. Death uses an opaque
-	// screen-door dissolve instead, so normal tank rendering always keeps a
-	// stable depth buffer.
-	float dither = fract(sin(dot(FRAGCOORD.xy, vec2(12.9898, 78.233))) * 43758.5453);
-	if (dither < death_fade_amount) {
-		discard;
-	}
+	// Live tanks remain fully opaque. Only explicit WRECK and GHOST state uniforms
+	// lower alpha, and the depth pre-pass keeps the complete hull/turret stable
+	// while it fades instead of letting individual surfaces pop out of order.
 	vec2 animated_uv = UV;
 	if (animate_track) {
 		// The original Tanki track atlas is laid out horizontally. Scrolling V
@@ -52,15 +47,26 @@ void fragment() {
 
 	vec3 intact_surface = alternate_paint_blending ? alternate_blend : classic_blend;
 	vec3 destroyed_pattern = texture(destroyed_texture, animated_uv).rgb;
-	// The dedicated Tanki wreck paint must remain visible. Multiplying it by the
-	// old paint made the tank nearly black, so blend the cracked/rusted texture
-	// directly while retaining a little of the original hull identity.
-	vec3 wreck_surface = mix(intact_surface * 0.34, destroyed_pattern * 1.12, 0.78);
-	// Firebird heat accumulates gradually and stays a subtle dark-red scorch,
-	// rather than instantly replacing the whole paint with bright red.
-	vec3 hot_surface = mix(intact_surface, vec3(0.15, 0.018, 0.012), burn_amount * 0.20);
-	ALBEDO = mix(hot_surface, wreck_surface, destroyed_amount);
-	EMISSION = vec3(0.16, 0.012, 0.004) * burn_amount * 0.035 * (1.0 - destroyed_amount);
+	// The destroyed atlas owns the wreck paint. A small floor prevents crushed
+	// blacks, while the strong neutral/rust blend makes death unmistakable and
+	// avoids leaving the original green paint on the wreck.
+	vec3 wreck_detail = max(destroyed_pattern * vec3(0.92, 0.88, 0.82), vec3(0.12));
+	// Death paint fully replaces the live paint. Keeping even a small part of the
+	// original green layer made bright hulls still read as alive in M18.
+	vec3 wreck_surface = wreck_detail;
+	// Firebird heat is deliberately obvious without replacing the source paint.
+	vec3 hot_surface = mix(intact_surface, vec3(0.34, 0.018, 0.008), burn_amount * 0.46);
+	vec3 final_surface = mix(hot_surface, wreck_surface, destroyed_amount);
+	final_surface = mix(final_surface, vec3(0.30, 0.72, 0.88), spawn_ghost_amount * 0.22);
+	// Opacity must be written by the custom shader. GeometryInstance3D.transparency
+	// alone does not reliably affect a custom opaque shader in the Compatibility
+	// renderer, which was the reason M18 vanished instantly at deactivation.
+	ALBEDO = final_surface;
+	ALPHA = 1.0 - max(death_fade_amount, spawn_ghost_amount);
+	EMISSION = (
+		vec3(0.34, 0.018, 0.006) * burn_amount * 0.12 * (1.0 - destroyed_amount)
+		+ vec3(0.04, 0.34, 0.48) * spawn_ghost_amount * 0.18
+	);
 	ROUGHNESS = roughness_value;
 	METALLIC = metallic_value;
 }

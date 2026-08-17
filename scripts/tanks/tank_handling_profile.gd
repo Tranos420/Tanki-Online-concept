@@ -59,6 +59,7 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var acceleration_pitch_response: float = 0.34
 @export_range(0.0, 10.0, 0.1) var maximum_visual_pitch_degrees: float = 5.0
 @export_range(0.0, 2.0, 0.01) var recoil_visual_response: float = 1.0
+@export_range(0.1, 2.0, 0.01) var recoil_angular_response: float = 0.75
 @export_range(0.1, 1.5, 0.01) var weapon_impact_response: float = 1.0
 
 @export_group("Combat")

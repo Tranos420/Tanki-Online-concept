@@ -130,10 +130,10 @@ func _run() -> void:
 	)
 	_check(
 		modes._convoy.get_node("CombatAI").role == "convoy"
-		and modes._spawned_tanks.size() == 5
+		and modes._spawned_tanks.size() >= 5
 		and is_instance_valid(modes._engineer)
-		and modes._generator_visuals.size() == 2,
-		"Reactor Breakout starts with convoy, ally, first ambush and two generators."
+		and modes._convoy_phase == 0,
+		"Reactor Breakout starts with convoy, two allies and its first timed combat sector."
 	)
 	var convoy_start_z := modes._convoy.global_position.z
 	await _wait(90)

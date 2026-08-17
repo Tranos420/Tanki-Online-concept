@@ -1,9 +1,13 @@
 class_name TankController
 extends RigidBody3D
 
+const REPAIR_OVER_TIME_DURATION := 7.0
+
 signal health_changed(current: float, maximum: float)
+signal damaged(victim: TankController, attacker: TankController, amount: float)
 signal died(victim: TankController, attacker: TankController)
 signal powerup_changed(kind: String, seconds_remaining: float)
+signal currency_changed(total: int, gained: int)
 
 @export var handling: TankHandlingProfile
 @export var player_control: bool = true
@@ -29,7 +33,11 @@ var is_alive: bool = true
 var damage_multiplier: float = 1.0
 var armor_multiplier: float = 1.0
 var speed_multiplier: float = 1.0
+var paint_profile: TankPaintProfile
+var currency: int = 0
+var gold_boxes_collected: int = 0
 var _powerup_timers: Dictionary = {}
+var _repair_rate_per_second: float = 0.0
 
 var _spawn_transform: Transform3D
 var _reset_requested: bool = false
@@ -45,6 +53,10 @@ var _burn_remaining: float = 0.0
 var _burn_damage_per_second: float = 0.0
 var _burn_attacker: TankController
 var _burn_visual_heat: float = 0.0
+var spawn_protection_remaining: float = 0.0
+var _spawn_collision_exceptions: Array[PhysicsBody3D] = []
+var _spawn_exception_refresh_remaining: float = 0.0
+var _wreck_age: float = 0.0
 
 @onready var turret_controller: TurretController = get_node_or_null(
 	"SuspensionRig/TurretPivot"
@@ -81,6 +93,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_update_powerups(delta)
 	_update_burning(delta)
+	_update_spawn_protection(delta)
 	_weapon_impact_recovery_remaining = maxf(
 		_weapon_impact_recovery_remaining - delta, 0.0
 	)
@@ -185,6 +198,13 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	last_tracks = TankTrackMixer.mix(
 		_drive_throttle, _smoothed_steering, handling.moving_track_mix
 	)
+	if not is_alive:
+		_wreck_age += state.step
+		_apply_wreck_resistance(state, local_up)
+		_apply_stability(state, local_up, 0.045)
+		last_forward_speed = state.linear_velocity.dot(body_forward)
+		last_yaw_speed = state.angular_velocity.dot(local_up)
+		return
 
 	if not last_grounded:
 		_airborne_time += state.step
@@ -200,15 +220,16 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	else:
 		last_landing_impact = move_toward(last_landing_impact, 0.0, state.step * 18.0)
 
-	if controller_enabled:
+	if controller_enabled and is_alive:
 		_apply_longitudinal_control(state, drive_forward, local_up, control_scale)
 		_apply_turn_control(state, local_up, control_scale)
-	elif last_grounded:
+	elif last_grounded and is_alive:
 		_apply_passive_ground_resistance(state, local_up)
 	# Every grounded hull resists sideways skating after an impact. The reduced
 	# grip used for arcade drifting is reserved for the controlled tank while it
 	# is accelerating and steering at the same time.
-	_apply_lateral_grip(state, right, control_scale if controller_enabled else 1.0)
+	if is_alive:
+		_apply_lateral_grip(state, right, control_scale if controller_enabled else 1.0)
 	# Preserve launch momentum in the air. Ground control must not behave like
 	# invisible brakes after leaving a ramp.
 	# A short launch-assist keeps the authored ramps predictable, then the
@@ -219,10 +240,18 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		stability_scale = 0.12 if _airborne_time < 0.24 else 0.018
 	if _weapon_impact_recovery_remaining > 0.0:
 		stability_scale *= 0.58 if last_grounded else 0.72
-	if _weapon_recoil_stability_remaining > 0.0:
-		# Firing stabilisation is strongest on a slope/edge: the hull still moves
-		# back from recoil, but Smoky or Railgun cannot instantly tip a light hull.
-		stability_scale = maxf(stability_scale, 1.28 if last_grounded else 0.62)
+	if _weapon_recoil_stability_remaining > 0.0 and last_grounded:
+		# Let the physical kick settle visibly. M15 forced stability to 92% here,
+		# which snapped the hull upright and felt like extreme gravity.
+		stability_scale = minf(stability_scale, 0.34)
+	if last_grounded and _is_touching_another_tank():
+		# The sloped hull collider can ride onto another hull because contact does
+		# not get pinned upright by the full arcade stabiliser.
+		stability_scale *= 0.48
+	if not is_alive:
+		# A wreck must visibly react to the killing explosion instead of being held
+		# upright by the normal driving controller during its fade.
+		stability_scale = minf(stability_scale, 0.055)
 	_apply_stability(state, local_up, stability_scale)
 
 	last_forward_speed = state.linear_velocity.dot(body_forward)
@@ -238,12 +267,15 @@ func _apply_longitudinal_control(
 	var current_speed := state.linear_velocity.dot(forward)
 	var target_speed := handling.get_speed_for_input(_drive_throttle) * speed_multiplier
 	var touching_tank := absf(last_throttle) > 0.05 and _is_touching_another_tank()
-	# Tanki-style pushing is deliberate and slow. Contact does not remove drive
-	# force, but it caps the combined motion to roughly 5 km/h for Viking.
+	# Contact never rewrites a moving tank's target velocity to walking pace.
+	# The old cap acted like an invisible wall and erased most momentum on touch.
+	# A low-speed floor still gives a pushing tank enough authority to separate
+	# the pair, with mass ratio deciding which hull yields.
 	if touching_tank:
-		target_speed = signf(last_throttle) * minf(
-			absf(target_speed), handling.contact_push_speed
-		)
+		var mass_advantage := _get_contact_mass_advantage()
+		var minimum_push_speed := handling.contact_push_speed * sqrt(mass_advantage)
+		if absf(current_speed) < minimum_push_speed:
+			target_speed = signf(last_throttle) * maxf(absf(target_speed), minimum_push_speed)
 	var speed_error := target_speed - current_speed
 	var desired_acceleration := speed_error * handling.input_responsiveness
 	var acceleration_limit := handling.get_acceleration_for_input(_drive_throttle)
@@ -255,8 +287,6 @@ func _apply_longitudinal_control(
 		acceleration_limit = handling.direction_change_braking
 	elif is_zero_approx(last_throttle):
 		acceleration_limit = handling.coast_deceleration
-	elif touching_tank and absf(current_speed) > handling.contact_push_speed:
-		acceleration_limit = handling.contact_braking
 	desired_acceleration = clampf(
 		desired_acceleration,
 		-acceleration_limit,
@@ -268,7 +298,9 @@ func _apply_longitudinal_control(
 	)
 	var contact_multiplier := 1.0
 	if touching_tank:
-		contact_multiplier = handling.push_force_multiplier
+		contact_multiplier = handling.push_force_multiplier * clampf(
+			_get_contact_mass_advantage(), 0.62, 1.65
+		)
 	var force := (
 		forward
 		* desired_acceleration
@@ -332,6 +364,41 @@ func _is_touching_another_tank() -> bool:
 		if body is TankController:
 			return true
 	return false
+
+
+func _get_contact_mass_advantage() -> float:
+	var other_mass := mass
+	var found_tank := false
+	for body: Node3D in get_colliding_bodies():
+		var other := body as TankController
+		if other == null:
+			continue
+		other_mass = minf(other_mass, maxf(other.mass, 1.0))
+		found_tank = true
+	if not found_tank:
+		return 1.0
+	return clampf(mass / maxf(other_mass, 1.0), 0.34, 2.85)
+
+
+func _apply_wreck_resistance(
+	state: PhysicsDirectBodyState3D,
+	local_up: Vector3
+) -> void:
+	# Driving force disappears on death, while existing momentum decays over a
+	# short, readable coast. There is no velocity clamp or instant concrete stop.
+	var vertical := local_up * state.linear_velocity.dot(local_up)
+	var planar := state.linear_velocity - vertical
+	var early_blast := clampf(_wreck_age / 0.75, 0.0, 1.0)
+	var wreck_deceleration := lerpf(5.8, 2.2, early_blast)
+	if _is_touching_another_tank():
+		wreck_deceleration *= 0.42
+	planar = planar.move_toward(Vector3.ZERO, state.step * wreck_deceleration)
+	state.linear_velocity = planar + vertical
+	var yaw := local_up * state.angular_velocity.dot(local_up)
+	var tumble := state.angular_velocity - yaw
+	yaw = yaw.move_toward(Vector3.ZERO, state.step * 0.62)
+	tumble = tumble.move_toward(Vector3.ZERO, state.step * lerpf(0.75, 1.8, early_blast))
+	state.angular_velocity = yaw + tumble
 
 
 func _apply_turn_control(
@@ -409,15 +476,34 @@ func request_reset() -> void:
 
 func apply_weapon_impact(impulse: Vector3, offset: Vector3) -> void:
 	var response := handling.weapon_impact_response if handling != null else 1.0
-	apply_impulse(impulse * response, offset * response)
+	apply_impulse(impulse * response * 1.12, offset * response)
 	_weapon_impact_recovery_remaining = 0.65
 
 
-func apply_weapon_recoil(impulse: Vector3, offset: Vector3) -> void:
-	# Apply the kick below the muzzle lever arm. The central impulse gives the
-	# visible backward nudge while the reduced offset prevents cartoon flips.
-	apply_impulse(impulse, offset * 0.34)
-	_weapon_recoil_stability_remaining = 0.62
+func apply_weapon_recoil(
+	impulse: Vector3,
+	offset: Vector3,
+	angular_multiplier: float = 1.0
+) -> void:
+	var hull_response := (
+		handling.recoil_angular_response if handling != null else 0.75
+	)
+	# Godot already derives angular momentum from an off-centre impulse. The old
+	# controller threw away WeaponProfile.recoil_angular_multiplier for every
+	# real tank, which made sideways Railgun shots feel almost central. Scaling
+	# the physical lever arm keeps the turret rigid while differentiating hulls.
+	var lever_scale := clampf(
+		0.48 + maxf(angular_multiplier - 1.0, 0.0) * 0.35,
+		0.48,
+		1.08
+	) * hull_response
+	# A modest global gain makes every turret move the hull without changing
+	# gravity or faking vertical motion; weapon and hull resources still decide
+	# the relative strength.
+	var physical_recoil := impulse * 1.16
+	apply_impulse(physical_recoil, offset * lever_scale)
+	var impulse_ratio := clampf(physical_recoil.length() / 1500.0, 0.0, 1.0)
+	_weapon_recoil_stability_remaining = lerpf(0.30, 0.78, impulse_ratio) if last_grounded else 0.0
 
 
 func set_world_spawn(new_transform: Transform3D) -> void:
@@ -427,6 +513,7 @@ func set_world_spawn(new_transform: Transform3D) -> void:
 	angular_velocity = Vector3.ZERO
 	_weapon_impact_recovery_remaining = 0.0
 	_weapon_recoil_stability_remaining = 0.0
+	_wreck_age = 0.0
 	gravity_scale = _normal_gravity_scale
 	_smoothed_steering = 0.0
 	_drive_throttle = 0.0
@@ -484,35 +571,69 @@ func get_turret_aim_point() -> Vector3:
 
 
 func apply_damage(amount: float, attacker: TankController = null, zone: String = "hull") -> void:
-	if not is_alive or amount <= 0.0:
+	if not is_alive or spawn_protection_remaining > 0.0 or amount <= 0.0:
 		return
 	if attacker != null and attacker != self and team_id > 0 and attacker.team_id == team_id:
 		return
-	# Tanki-style Repair Kit is interrupted by incoming damage.
+	# The 30% burst is permanent, but any later incoming hit interrupts the
+	# repair beam before its gradual part can heal another frame.
 	if _powerup_timers.has("repair_kit"):
 		_powerup_timers.erase("repair_kit")
+		_repair_rate_per_second = 0.0
 		powerup_changed.emit("repair_kit", 0.0)
 	var zone_multiplier := 1.08 if zone == "turret" else 1.0
-	var received := amount * armor_multiplier * handling.armor_factor * zone_multiplier
+	var paint_protection := (
+		paint_profile.get_protection(_get_attacker_turret_id(attacker))
+		if paint_profile != null
+		else 0.0
+	)
+	var received := (
+		amount
+		* armor_multiplier
+		* handling.armor_factor
+		* zone_multiplier
+		* (1.0 - paint_protection)
+	)
 	current_health = maxf(current_health - received, 0.0)
 	health_changed.emit(current_health, handling.maximum_health)
+	damaged.emit(self, attacker, received)
 	if current_health <= 0.0:
 		is_alive = false
+		_wreck_age = 0.0
 		ai_throttle = 0.0
 		ai_steering = 0.0
+		last_throttle = 0.0
+		last_steering = 0.0
+		_drive_throttle = 0.0
+		_smoothed_steering = 0.0
+		# Input and drive force disappear; physical velocity is intentionally kept.
+		# Wreck resistance and the killing blast make it slow, shake and settle.
+		linear_velocity *= 0.78
+		angular_velocity *= 0.72
+		freeze = false
+		gravity_scale = _normal_gravity_scale
+		collision_layer = 2
+		collision_mask = 3
+		_set_damage_hitboxes_enabled(false)
 		var visuals := get_node_or_null("SuspensionRig/TankVisuals") as TankVisualAssembler
 		if visuals != null:
 			visuals.set_destroyed_visual(true)
 		died.emit(self, attacker)
 
 
-func reset_combat_state(new_transform: Transform3D = Transform3D.IDENTITY) -> void:
+func reset_combat_state(
+	new_transform: Transform3D = Transform3D.IDENTITY,
+	spawn_drop_height: float = 0.0
+) -> void:
+	_end_spawn_protection()
 	is_alive = true
 	current_health = handling.maximum_health
 	damage_multiplier = 1.0
 	armor_multiplier = 1.0
 	speed_multiplier = 1.0
 	_powerup_timers.clear()
+	_repair_rate_per_second = 0.0
+	_wreck_age = 0.0
 	_burn_remaining = 0.0
 	_burn_damage_per_second = 0.0
 	_burn_attacker = null
@@ -527,12 +648,22 @@ func reset_combat_state(new_transform: Transform3D = Transform3D.IDENTITY) -> vo
 		visuals.set_destroyed_visual(false)
 		visuals.set_burning_visual(0.0)
 		visuals.set_death_fade(0.0)
+		visuals.set_spawn_ghost(0.0)
 	if new_transform != Transform3D.IDENTITY:
-		set_world_spawn(new_transform)
+		var ground_transform := new_transform
+		var visible_transform := new_transform
+		visible_transform.origin.y += clampf(spawn_drop_height, 0.0, 0.45)
+		set_world_spawn(visible_transform)
+		_spawn_transform = ground_transform
+		if spawn_drop_height > 0.0:
+			linear_velocity = Vector3.DOWN * 0.42
+			if turret_controller != null:
+				turret_controller.rotation.y = 0.0
 	health_changed.emit(current_health, handling.maximum_health)
 
 
 func deactivate_for_respawn() -> void:
+	_end_spawn_protection()
 	visible = false
 	freeze = true
 	collision_layer = 0
@@ -540,6 +671,92 @@ func deactivate_for_respawn() -> void:
 	_set_damage_hitboxes_enabled(false)
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
+
+
+func begin_spawn_protection(duration: float = 2.0) -> void:
+	spawn_protection_remaining = maxf(duration, 0.0)
+	visible = true
+	# Layer zero makes hitscan/projectile traces pass through the ghost. The mask
+	# stays on world geometry, so the player can drive without falling through.
+	collision_layer = 0
+	collision_mask = 1
+	_set_damage_hitboxes_enabled(false)
+	_refresh_spawn_collision_exceptions()
+	_spawn_exception_refresh_remaining = 0.20
+	var visuals := get_node_or_null("SuspensionRig/TankVisuals") as TankVisualAssembler
+	if visuals != null:
+		visuals.set_spawn_ghost(0.50)
+
+
+func _update_spawn_protection(delta: float) -> void:
+	if spawn_protection_remaining <= 0.0:
+		return
+	_spawn_exception_refresh_remaining -= delta
+	if _spawn_exception_refresh_remaining <= 0.0:
+		_refresh_spawn_collision_exceptions()
+		_spawn_exception_refresh_remaining = 0.20
+	spawn_protection_remaining = maxf(spawn_protection_remaining - delta, 0.0)
+	if spawn_protection_remaining <= 0.0:
+		_end_spawn_protection()
+
+
+func _refresh_spawn_collision_exceptions() -> void:
+	for node: Node in get_tree().get_nodes_in_group(&"damageable_tanks"):
+		var other := node as PhysicsBody3D
+		if other == null or other == self or other in _spawn_collision_exceptions:
+			continue
+		add_collision_exception_with(other)
+		other.add_collision_exception_with(self)
+		_spawn_collision_exceptions.append(other)
+
+
+func _end_spawn_protection() -> void:
+	spawn_protection_remaining = 0.0
+	_spawn_exception_refresh_remaining = 0.0
+	for other: PhysicsBody3D in _spawn_collision_exceptions:
+		if not is_instance_valid(other):
+			continue
+		remove_collision_exception_with(other)
+		other.remove_collision_exception_with(self)
+	_spawn_collision_exceptions.clear()
+	if is_alive:
+		collision_layer = 2
+		collision_mask = 3
+		_set_damage_hitboxes_enabled(true)
+	var visuals := get_node_or_null("SuspensionRig/TankVisuals") as TankVisualAssembler
+	if visuals != null:
+		visuals.set_spawn_ghost(0.0)
+
+
+func apply_death_blast(direction: Vector3, weapon_impact: float) -> void:
+	var planar := direction.slide(Vector3.UP)
+	if planar.length_squared() < 0.01:
+		planar = -global_basis.z
+	var strength := clampf(weapon_impact / 6200.0, 0.32, 1.0)
+	freeze = false
+	# Preserve the victim's approach speed, then add a weighty off-centre shock.
+	# Gravity remains untouched, so the shake settles naturally.
+	var physical_impulse := (
+		planar.normalized() * 0.28 + Vector3.UP * 0.42
+	) * mass * lerpf(1.25, 2.05, strength)
+	apply_impulse(
+		physical_impulse,
+		Vector3(signf(planar.x + 0.01) * 0.46, 0.48, signf(planar.z + 0.01) * 0.38)
+	)
+	var suspension := get_node_or_null("SuspensionRig") as TankSuspensionVisual
+	if suspension != null:
+		suspension.play_wreck_impact(planar.normalized(), strength)
+
+
+func _get_attacker_turret_id(attacker: TankController) -> String:
+	if attacker == null:
+		return ""
+	var loadout := attacker.get_node_or_null("Loadout") as TankLoadoutController
+	return loadout.weapon_name if loadout != null else ""
+
+
+func can_fire_weapon() -> bool:
+	return is_alive and spawn_protection_remaining <= 0.0
 
 
 func _set_damage_hitboxes_enabled(enabled: bool) -> void:
@@ -550,7 +767,25 @@ func _set_damage_hitboxes_enabled(enabled: bool) -> void:
 
 
 func activate_powerup(kind: String, duration: float = 20.0) -> void:
-	var applied_duration := 5.0 if kind == "repair_kit" else duration
+	if kind == "repair_kit":
+		if is_alive:
+			current_health = minf(
+				current_health + handling.maximum_health * 0.30,
+				handling.maximum_health
+			)
+			health_changed.emit(current_health, handling.maximum_health)
+			if current_health < handling.maximum_health:
+				_powerup_timers[kind] = REPAIR_OVER_TIME_DURATION
+				_repair_rate_per_second = (
+					handling.maximum_health - current_health
+				) / REPAIR_OVER_TIME_DURATION
+				powerup_changed.emit(kind, REPAIR_OVER_TIME_DURATION)
+			else:
+				_powerup_timers.erase(kind)
+				_repair_rate_per_second = 0.0
+				powerup_changed.emit(kind, 0.0)
+		return
+	var applied_duration := duration
 	_powerup_timers[kind] = applied_duration
 	match kind:
 		"double_damage":
@@ -559,24 +794,27 @@ func activate_powerup(kind: String, duration: float = 20.0) -> void:
 			armor_multiplier = 0.5
 		"speed_boost":
 			speed_multiplier = 1.20
-		"repair_kit":
-			# The repair itself is applied progressively in _update_powerups.
-			pass
 	powerup_changed.emit(kind, applied_duration)
 
 
 func _update_powerups(delta: float) -> void:
 	for kind: String in _powerup_timers.keys():
 		var remaining := maxf(float(_powerup_timers[kind]) - delta, 0.0)
-		_powerup_timers[kind] = remaining
-		if kind == "repair_kit" and remaining > 0.0 and is_alive:
-			var previous_health := current_health
+		if kind == "repair_kit":
 			current_health = minf(
-				current_health + handling.maximum_health * delta / 5.0,
+				current_health + _repair_rate_per_second * delta,
 				handling.maximum_health
 			)
-			if not is_equal_approx(previous_health, current_health):
-				health_changed.emit(current_health, handling.maximum_health)
+			health_changed.emit(current_health, handling.maximum_health)
+			if remaining <= 0.0 or is_equal_approx(current_health, handling.maximum_health):
+				current_health = handling.maximum_health
+				_powerup_timers.erase(kind)
+				_repair_rate_per_second = 0.0
+				powerup_changed.emit(kind, 0.0)
+			else:
+				_powerup_timers[kind] = remaining
+			continue
+		_powerup_timers[kind] = remaining
 		if remaining > 0.0:
 			continue
 		_powerup_timers.erase(kind)
@@ -594,6 +832,15 @@ func get_active_powerups() -> Dictionary:
 	return _powerup_timers.duplicate()
 
 
+func collect_currency(amount: int) -> void:
+	var gained := maxi(amount, 0)
+	if gained <= 0:
+		return
+	currency += gained
+	gold_boxes_collected += 1
+	currency_changed.emit(currency, gained)
+
+
 func apply_burning(
 	damage_per_second: float,
 	duration: float,
@@ -606,7 +853,7 @@ func apply_burning(
 	_burn_damage_per_second = maxf(_burn_damage_per_second, damage_per_second)
 	_burn_remaining = maxf(_burn_remaining, duration)
 	_burn_attacker = attacker
-	_burn_visual_heat = minf(_burn_visual_heat + 0.045, 1.0)
+	_burn_visual_heat = minf(_burn_visual_heat + 0.085, 1.0)
 
 
 func _update_burning(delta: float) -> void:

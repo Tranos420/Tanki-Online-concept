@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="WeaponProfile" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/weapons/weapon_profile.gd" id="1"]
+[resource]
+script = ExtResource("1")
+damage = 282.0
+reload_time = 4.62
+range_m = 185.0
+requires_charge = true
+charge_time = 1.05
+charge_light_energy = 3.4
+charge_light_range = 9.0
+pierces_tanks = true
+impact_impulse = 10400.0
+recoil_impulse = 2320.0
+recoil_angular_multiplier = 3.28
+body_recoil_multiplier = 0.84
+turret_rotation_speed_degrees = 36.0
+muzzle_flash_texture_path = "res://assets/local_generated/turrets/railgun_m2/charge_part1.png"
+muzzle_pixel_size = 0.011
+muzzle_tint = Color(0.78, 0.55, 1.0, 1)
+beam_texture_path = "res://assets/local_generated/turrets/railgun_m2/railgun.png"
+beam_pixel_size = 0.0142
+beam_tint = Color(0.78, 0.55, 1.0, 1)
+beam_duration = 2.9
+beam_spread_multiplier = 1.20
+charge_part1_texture_path = "res://assets/local_generated/turrets/railgun_m2/charge_part1.png"
+charge_part2_texture_path = "res://assets/local_generated/turrets/railgun_m2/charge_part2.png"
+charge_part3_texture_path = "res://assets/local_generated/turrets/railgun_m2/charge_part3.png"
+shot_sound_path = "res://assets/local_generated/turrets/railgun_m2/railgun.mp3"
+shot_volume_db = 1.0
+audible_distance_m = 160.0

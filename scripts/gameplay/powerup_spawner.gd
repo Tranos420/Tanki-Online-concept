@@ -1,6 +1,8 @@
 class_name PowerupSpawner
 extends Node3D
 
+signal gold_box_alert(position_value: Vector3)
+
 @export_range(2.0, 30.0, 0.5) var minimum_interval: float = 7.0
 @export_range(2.0, 30.0, 0.5) var maximum_interval: float = 11.0
 @export_range(1, 12, 1) var maximum_active: int = 5
@@ -52,10 +54,15 @@ func spawn_now(kind: String = "") -> PowerupPickup:
 			9.5,
 			randf_range(-spawn_extents.y, spawn_extents.y)
 		)
+	var selected_kind := kind
+	if selected_kind.is_empty():
+		selected_kind = (
+			"gold_box"
+			if randf() < 0.01
+			else ["double_damage", "double_armor", "speed_boost", "repair_kit"].pick_random()
+		)
 	return spawn_at(
-		kind if not kind.is_empty() else [
-			"double_damage", "double_armor", "speed_boost", "repair_kit"
-		].pick_random(),
+		selected_kind,
 		position_value
 	)
 
@@ -72,6 +79,8 @@ func spawn_at(kind: String, position_value: Vector3) -> PowerupPickup:
 	pickup.ground_height = 1.15
 	pickup.set_drop_zone(zone)
 	add_child(pickup)
+	if kind == "gold_box":
+		gold_box_alert.emit(position_value)
 	return pickup
 
 

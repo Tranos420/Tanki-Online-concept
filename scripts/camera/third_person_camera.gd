@@ -19,9 +19,17 @@ var _target: Node3D
 var _orientation: Node3D
 var _excluded_rids: Array[RID] = []
 var _target_distance: float
+var _respawn_transition_duration: float = 0.0
+var _respawn_transition_remaining: float = 0.0
+var _respawn_transition_start: Vector3 = Vector3.ZERO
+var _respawn_transition_start_look: Vector3 = Vector3.ZERO
+var _respawn_transition_target: Vector3 = Vector3.ZERO
+var _respawn_transition_target_look: Vector3 = Vector3.ZERO
+var _current_look_target: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
+	add_to_group(&"player_camera_rig")
 	_target = get_node_or_null(target_path) as Node3D
 	_orientation = get_node_or_null(orientation_path) as Node3D
 	if _target == null:
@@ -36,7 +44,8 @@ func _ready() -> void:
 	_target_distance = clampf(distance, minimum_distance, maximum_distance)
 	set_as_top_level(true)
 	global_position = _get_desired_position()
-	look_at(_target.global_position, Vector3.UP)
+	_current_look_target = _get_look_target()
+	look_at(_current_look_target, Vector3.UP)
 
 
 func _physics_process(delta: float) -> void:
@@ -57,9 +66,53 @@ func _physics_process(delta: float) -> void:
 	var look_target := _get_look_target()
 	var desired_position := _get_desired_position()
 	desired_position = _resolve_camera_collision(look_target, desired_position)
-	var follow_weight := 1.0 - exp(-follow_sharpness * delta)
-	global_position = global_position.lerp(desired_position, follow_weight)
-	look_at(look_target, Vector3.UP)
+	if _respawn_transition_remaining > 0.0:
+		_respawn_transition_remaining = maxf(_respawn_transition_remaining - delta, 0.0)
+		var transition_ratio := 1.0 - (
+			_respawn_transition_remaining / maxf(_respawn_transition_duration, 0.001)
+		)
+		var eased_ratio := transition_ratio * transition_ratio * (3.0 - 2.0 * transition_ratio)
+		global_position = _respawn_transition_start.lerp(
+			_respawn_transition_target, eased_ratio
+		)
+		_current_look_target = _respawn_transition_start_look.lerp(
+			_respawn_transition_target_look, eased_ratio
+		)
+	else:
+		var follow_weight := 1.0 - exp(-follow_sharpness * delta)
+		global_position = global_position.lerp(desired_position, follow_weight)
+		_current_look_target = _current_look_target.lerp(look_target, follow_weight)
+	if global_position.distance_squared_to(_current_look_target) > 0.001:
+		look_at(_current_look_target, Vector3.UP)
+
+
+func begin_respawn_transition(duration_seconds: float = 1.35) -> void:
+	if _target == null:
+		return
+	begin_respawn_transition_to(_target.global_transform, duration_seconds)
+
+
+func begin_respawn_transition_to(
+	spawn_transform: Transform3D,
+	duration_seconds: float = 1.35
+) -> void:
+	_respawn_transition_start = global_position
+	_respawn_transition_start_look = _current_look_target
+	_respawn_transition_duration = maxf(duration_seconds, 0.1)
+	_respawn_transition_remaining = _respawn_transition_duration
+	var flat_back := spawn_transform.basis.z
+	flat_back.y = 0.0
+	flat_back = flat_back.normalized() if flat_back.length_squared() > 0.001 else Vector3.BACK
+	_respawn_transition_target_look = spawn_transform.origin + Vector3.UP * look_height
+	_respawn_transition_target = (
+		spawn_transform.origin
+		+ flat_back * distance
+		+ Vector3.UP * height
+	)
+	_respawn_transition_target = _resolve_camera_collision(
+		_respawn_transition_target_look,
+		_respawn_transition_target
+	)
 
 
 func _get_look_target() -> Vector3:

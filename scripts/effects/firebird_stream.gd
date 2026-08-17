@@ -15,6 +15,7 @@ var spread_degrees: float = 30.0
 var _spawn_budget: float = 0.0
 var _particles: Array[Dictionary] = []
 var _flame_light: OmniLight3D
+var _pool_prepared: bool = false
 
 
 func _ready() -> void:
@@ -41,18 +42,54 @@ func _process(delta: float) -> void:
 	_update_particles(delta)
 
 
+func prepare_pool() -> void:
+	var required := clampi(ceili(particles_per_second * particle_lifetime) + 8, 28, 56)
+	var parent := get_tree().current_scene if get_tree().current_scene != null else get_tree().root
+	while _particles.size() < required:
+		var sprite := Sprite3D.new()
+		sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sprite.double_sided = true
+		sprite.shaded = false
+		sprite.transparent = true
+		sprite.visible = false
+		parent.add_child(sprite)
+		_particles.append({
+			"node": sprite,
+			"active": false,
+			"velocity": Vector3.ZERO,
+			"age": 0.0,
+			"lifetime": 1.0,
+			"start_scale": 0.2,
+			"end_scale": 1.0,
+			"tint": Color.WHITE,
+		})
+	for particle: Dictionary in _particles:
+		var pooled_sprite := particle["node"] as Sprite3D
+		if not is_instance_valid(pooled_sprite):
+			continue
+		pooled_sprite.texture = texture
+		pooled_sprite.hframes = frame_count
+	_pool_prepared = true
+
+
 func _spawn_particle() -> void:
-	var sprite := Sprite3D.new()
+	if not _pool_prepared:
+		prepare_pool()
+	var particle: Dictionary = {}
+	for candidate: Dictionary in _particles:
+		if not bool(candidate["active"]):
+			particle = candidate
+			break
+	if particle.is_empty():
+		return
+	var sprite := particle["node"] as Sprite3D
+	if not is_instance_valid(sprite):
+		return
 	sprite.texture = texture
 	sprite.hframes = frame_count
 	sprite.frame = randi_range(0, maxi(frame_count - 1, 0))
 	sprite.pixel_size = particle_pixel_size * randf_range(0.9, 1.18)
-	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	sprite.double_sided = true
-	sprite.shaded = false
-	sprite.transparent = true
-	var parent := get_tree().current_scene if get_tree().current_scene != null else get_tree().root
-	parent.add_child(sprite)
+	sprite.visible = true
 	var half_angle := deg_to_rad(spread_degrees * 0.5)
 	var local_direction := Vector3(
 		tan(randf_range(-half_angle, half_angle)),
@@ -60,36 +97,47 @@ func _spawn_particle() -> void:
 		-1.0
 	).normalized()
 	var world_direction := (global_basis * local_direction).normalized()
+	# Preserve the original texture colour on most flamelets. A small minority
+	# receives a warm variation so the stream feels alive without turning every
+	# frame into the same artificial orange card.
+	var particle_tint := Color.WHITE
+	if randf() >= 0.80:
+		particle_tint = [
+			Color(1.10, 0.84, 0.58),
+			Color(1.12, 0.60, 0.38),
+			Color(1.08, 0.97, 0.78),
+		].pick_random()
 	# Begin just beyond the real muzzle marker, small enough to look as if the
 	# flame is born inside the nozzle before it rapidly expands.
 	sprite.global_position = global_position + world_direction * 0.10
-	_particles.append({
-		"node": sprite,
-		"velocity": world_direction * particle_speed * randf_range(0.82, 1.12),
-		"age": 0.0,
-		"lifetime": particle_lifetime * randf_range(0.82, 1.18),
-		"start_scale": randf_range(0.18, 0.28),
-		"end_scale": randf_range(0.86, 1.06),
-	})
+	particle["active"] = true
+	particle["velocity"] = world_direction * particle_speed * randf_range(0.82, 1.12)
+	particle["age"] = 0.0
+	particle["lifetime"] = particle_lifetime * randf_range(0.82, 1.18)
+	particle["start_scale"] = randf_range(0.16, 0.24)
+	particle["end_scale"] = randf_range(0.86, 1.06)
+	particle["tint"] = particle_tint
 
 
 func _update_particles(delta: float) -> void:
-	for index in range(_particles.size() - 1, -1, -1):
-		var particle: Dictionary = _particles[index]
+	for particle: Dictionary in _particles:
+		if not bool(particle["active"]):
+			continue
 		var sprite := particle["node"] as Sprite3D
 		if not is_instance_valid(sprite):
-			_particles.remove_at(index)
+			particle["active"] = false
 			continue
 		particle["age"] = float(particle["age"]) + delta
 		var ratio: float = float(particle["age"]) / float(particle["lifetime"])
 		if ratio >= 1.0:
-			sprite.queue_free()
-			_particles.remove_at(index)
+			sprite.visible = false
+			particle["active"] = false
 			continue
 		sprite.global_position += (particle["velocity"] as Vector3) * delta
 		sprite.frame = mini(floori(ratio * frame_count), frame_count - 1)
 		var alpha := 1.0 - smoothstep(0.52, 1.0, ratio)
-		sprite.modulate = Color(1.0, 0.68, 0.32, alpha * 0.88)
+		var tint: Color = particle["tint"]
+		sprite.modulate = Color(tint.r, tint.g, tint.b, alpha * 0.92)
 		var growth := smoothstep(0.0, 0.48, ratio)
 		var size := lerpf(
 			float(particle["start_scale"]), float(particle["end_scale"]), growth
@@ -103,7 +151,7 @@ func _update_flame_light(delta: float) -> void:
 	var setting_enabled := true
 	if has_node("/root/GraphicsSettings"):
 		setting_enabled = get_node("/root/GraphicsSettings").is_enabled(&"light_from_tank")
-	var target_energy := 1.10 if emitting and setting_enabled else 0.0
+	var target_energy := 0.86 if emitting and setting_enabled else 0.0
 	_flame_light.light_energy = move_toward(
 		_flame_light.light_energy, target_energy, delta * 8.0
 	)
@@ -115,3 +163,4 @@ func _exit_tree() -> void:
 		if is_instance_valid(sprite):
 			sprite.queue_free()
 	_particles.clear()
+	_pool_prepared = false

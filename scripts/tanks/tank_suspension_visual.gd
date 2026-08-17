@@ -22,6 +22,11 @@ var _roll_velocity: float = 0.0
 var _heave: float = 0.0
 var _heave_velocity: float = 0.0
 var _previous_landing_impact: float = 0.0
+var _wreck_mode: bool = false
+var _wreck_offset: Vector3 = Vector3.ZERO
+var _wreck_offset_velocity: Vector3 = Vector3.ZERO
+var _wreck_yaw: float = 0.0
+var _wreck_yaw_velocity: float = 0.0
 
 
 func _ready() -> void:
@@ -35,6 +40,24 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if _tank == null or delta <= 0.0:
+		return
+	if _wreck_mode or not _tank.is_alive:
+		# The physics root stays fixed, but the complete visible hull receives one
+		# obvious blast kick. A spring brings it back without the old endless glide.
+		_pitch_velocity += (-_pitch * 11.5 - _pitch_velocity * 5.2) * delta
+		_roll_velocity += (-_roll * 11.5 - _roll_velocity * 5.2) * delta
+		_heave_velocity += (-_heave * 14.0 - _heave_velocity * 5.8) * delta
+		_wreck_yaw_velocity += (-_wreck_yaw * 10.0 - _wreck_yaw_velocity * 5.4) * delta
+		_wreck_offset_velocity += (
+			-_wreck_offset * 12.0 - _wreck_offset_velocity * 5.6
+		) * delta
+		_pitch += _pitch_velocity * delta
+		_roll += _roll_velocity * delta
+		_heave += _heave_velocity * delta
+		_wreck_yaw += _wreck_yaw_velocity * delta
+		_wreck_offset += _wreck_offset_velocity * delta
+		rotation = Vector3(_pitch, _wreck_yaw, _roll)
+		position = _wreck_offset + Vector3.UP * _heave
 		return
 
 	var forward_speed := _get_forward_speed()
@@ -97,6 +120,11 @@ func _get_forward_speed() -> float:
 
 
 func reset_motion_state() -> void:
+	_wreck_mode = false
+	_wreck_offset = Vector3.ZERO
+	_wreck_offset_velocity = Vector3.ZERO
+	_wreck_yaw = 0.0
+	_wreck_yaw_velocity = 0.0
 	_previous_forward_speed = 0.0
 	_pitch = 0.0
 	_pitch_velocity = 0.0
@@ -106,11 +134,11 @@ func reset_motion_state() -> void:
 	_heave_velocity = 0.0
 	_previous_landing_impact = 0.0
 	rotation = Vector3.ZERO
-	position.y = 0.0
+	position = Vector3.ZERO
 
 
 func _on_weapon_fired(recoil_impulse: float, shot_direction: Vector3) -> void:
-	if _tank == null:
+	if _tank == null or not _tank.is_alive:
 		return
 	var local_direction := _tank.global_basis.inverse() * shot_direction
 	var response := (
@@ -119,7 +147,7 @@ func _on_weapon_fired(recoil_impulse: float, shot_direction: Vector3) -> void:
 	# Previously every weapon rocked the suspension by the same amount because
 	# recoil_impulse was ignored. Railgun now produces a readable Wasp kick,
 	# while Twins and Firebird remain subtle.
-	var weapon_scale := clampf(recoil_impulse / 720.0, 0.12, 1.75)
+	var weapon_scale := clampf(recoil_impulse / 660.0, 0.16, 2.55)
 	response *= weapon_scale
 	_pitch_velocity += (
 		deg_to_rad(recoil_rock_degrees_per_second) * -local_direction.z * response
@@ -130,3 +158,19 @@ func _on_weapon_fired(recoil_impulse: float, shot_direction: Vector3) -> void:
 	_heave_velocity -= recoil_heave_speed * response
 	# The turret is rigidly mounted to the hull. Weapon recoil rocks and nudges
 	# the whole tank only; it must never pitch the turret independently.
+
+
+func play_wreck_impact(world_direction: Vector3, strength: float) -> void:
+	if _tank == null:
+		return
+	_wreck_mode = true
+	_previous_forward_speed = 0.0
+	var local_direction := _tank.global_basis.inverse() * world_direction.normalized()
+	var kick := clampf(strength, 0.25, 1.0)
+	_pitch_velocity = deg_to_rad(13.0 + kick * 13.0) * -local_direction.z
+	_roll_velocity = deg_to_rad(16.0 + kick * 18.0) * local_direction.x
+	_heave_velocity = 0.72 + 0.78 * kick
+	_wreck_yaw_velocity = deg_to_rad(8.0 + 9.0 * kick) * signf(local_direction.x + 0.01)
+	_wreck_offset_velocity = Vector3(local_direction.x, 0.0, local_direction.z) * (
+		0.72 + kick * 0.72
+	)

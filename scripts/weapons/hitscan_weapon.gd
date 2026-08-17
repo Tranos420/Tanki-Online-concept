@@ -1,6 +1,8 @@
 class_name HitscanWeapon
 extends Node3D
 
+const CRITICAL_IMPACT_EFFECT := preload("res://scripts/effects/critical_impact_effect.gd")
+
 
 signal fired(recoil_impulse: float, shot_direction: Vector3)
 signal profile_changed(new_profile: WeaponProfile)
@@ -80,7 +82,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	cooldown_remaining = maxf(cooldown_remaining - delta, 0.0)
-	if tank_body is TankController and not (tank_body as TankController).is_alive:
+	if tank_body is TankController and not (tank_body as TankController).can_fire_weapon():
 		_charging = false
 		_charge_remaining = 0.0
 		_cancel_charge_effect()
@@ -127,7 +129,7 @@ func _physics_process(delta: float) -> void:
 func fire(play_audio: bool = true) -> void:
 	if profile == null or tank_body == null or muzzle_point == null:
 		return
-	if tank_body is TankController and not (tank_body as TankController).is_alive:
+	if tank_body is TankController and not (tank_body as TankController).can_fire_weapon():
 		return
 	if profile.magazine_capacity > 0:
 		if magazine_reload_remaining > 0.0 or magazine_rounds <= 0:
@@ -140,7 +142,7 @@ func fire(play_audio: bool = true) -> void:
 	shots_fired += 1
 	var direction := -muzzle_point.global_basis.z.normalized()
 	direction = _resolve_auto_aim(direction)
-	if profile.spread_degrees > 0.0:
+	if profile.spread_degrees > 0.0 and not profile.continuous_fire:
 		var half_angle := deg_to_rad(profile.spread_degrees * 0.5)
 		var local_direction := Vector3(
 			tan(randf_range(-half_angle, half_angle)),
@@ -149,14 +151,16 @@ func fire(play_audio: bool = true) -> void:
 		).normalized()
 		direction = (muzzle_point.global_basis * local_direction).normalized()
 	var ray_start := muzzle_point.global_position + direction * 0.12
+	ray_start += muzzle_point.global_basis.x * profile.muzzle_lateral_correction_m
 	var ray_end := ray_start + direction * profile.range_m
 	if profile.alternate_barrels:
 		_barrel_side *= -1.0
 		ray_start += (
 			muzzle_point.global_basis.x * _barrel_side * profile.barrel_offset_m
 		)
+	var muzzle_obstruction := _find_muzzle_obstruction(ray_start, direction)
 
-	if muzzle_flash != null and not profile.continuous_fire:
+	if muzzle_flash != null and not profile.continuous_fire and muzzle_obstruction.is_empty():
 		muzzle_flash.play_flash()
 	if not profile.continuous_fire and play_audio:
 		_play_one_shot_audio()
@@ -169,7 +173,9 @@ func fire(play_audio: bool = true) -> void:
 	)
 	var recoil_offset := muzzle_point.global_position - tank_body.global_position
 	if tank_body is TankController:
-		(tank_body as TankController).apply_weapon_recoil(recoil, recoil_offset)
+		(tank_body as TankController).apply_weapon_recoil(
+			recoil, recoil_offset, profile.recoil_angular_multiplier
+		)
 	else:
 		tank_body.apply_impulse(recoil, recoil_offset)
 	if profile.recoil_angular_multiplier > 1.0 and not tank_body is TankController:
@@ -178,6 +184,18 @@ func fire(play_audio: bool = true) -> void:
 			* (profile.recoil_angular_multiplier - 1.0)
 		)
 	fired.emit(profile.recoil_impulse, direction)
+	if not muzzle_obstruction.is_empty():
+		var blocked_position: Vector3 = muzzle_obstruction["position"]
+		var blocked_normal: Vector3 = muzzle_obstruction["normal"]
+		var blocked_collider := muzzle_obstruction["collider"] as CollisionObject3D
+		last_hit_name = blocked_collider.name if blocked_collider != null else "barrel obstruction"
+		_spawn_impact(blocked_position, blocked_normal)
+		_spawn_impact_audio(blocked_position)
+		_apply_splash_damage(blocked_position, null)
+		return
+	if profile.continuous_fire:
+		_fire_firebird_cone(ray_start, direction)
+		return
 	if profile.shot_kind == WeaponProfile.ShotKind.PROJECTILE:
 		_spawn_projectile(ray_start, direction)
 		return
@@ -213,13 +231,65 @@ func fire(play_audio: bool = true) -> void:
 			hit_position - (collider as RigidBody3D).global_position
 		)
 
+	var critical_impact := false
 	if collider != null and collider.has_method("apply_damage"):
 		var shot_damage := _roll_damage()
+		critical_impact = last_was_critical
 		collider.call("apply_damage", shot_damage, tank_body)
 		_apply_secondary_damage(hit_body)
+	_apply_splash_damage(hit_position, hit_body)
 
-	_spawn_impact(hit_position, hit_normal)
+	_spawn_impact(hit_position, hit_normal, critical_impact)
 	_spawn_impact_audio(hit_position)
+
+
+func _fire_firebird_cone(ray_start: Vector3, direction: Vector3) -> void:
+	var struck_names: Array[String] = []
+	var half_cone := deg_to_rad(profile.spread_degrees * 0.5)
+	var owner := tank_body as TankController
+	for node: Node in get_tree().get_nodes_in_group(&"damageable_tanks"):
+		var candidate := node as TankController
+		if (
+			candidate == null
+			or candidate == owner
+			or not candidate.is_alive
+			or candidate.spawn_protection_remaining > 0.0
+			or (owner != null and candidate.team_id == owner.team_id)
+		):
+			continue
+		var aim_point := candidate.get_aim_point()
+		var offset := aim_point - ray_start
+		var distance := offset.length()
+		if distance <= 0.05 or distance > profile.range_m:
+			continue
+		var candidate_direction := offset / distance
+		if direction.angle_to(candidate_direction) > half_cone:
+			continue
+		if not _firebird_has_line_of_sight(candidate, ray_start, aim_point):
+			continue
+		candidate.apply_weapon_impact(
+			direction * profile.impact_impulse,
+			aim_point - candidate.global_position
+		)
+		candidate.apply_damage(_roll_damage(), owner)
+		_apply_secondary_damage(candidate)
+		struck_names.append(candidate.combat_name)
+	last_hit_name = ", ".join(struck_names) if not struck_names.is_empty() else "none"
+
+
+func _firebird_has_line_of_sight(
+	candidate: TankController,
+	start: Vector3,
+	finish: Vector3
+) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(start, finish)
+	query.exclude = _get_shot_exclusions()
+	query.collide_with_areas = true
+	query.collide_with_bodies = true
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return true
+	return _resolve_tank_body(hit["collider"] as CollisionObject3D) == candidate
 
 
 func _fire_piercing_hitscan(
@@ -255,7 +325,12 @@ func _fire_piercing_hitscan(
 					direction * profile.impact_impulse,
 					hit_position - (collider as RigidBody3D).global_position
 				)
-			_spawn_impact(hit_position, hit_normal)
+			var critical_impact := false
+			if collider != null and collider.has_method("apply_damage"):
+				var shot_damage := _roll_damage()
+				critical_impact = last_was_critical
+				collider.call("apply_damage", shot_damage, tank_body)
+			_spawn_impact(hit_position, hit_normal, critical_impact)
 			_spawn_impact_audio(hit_position)
 			break
 
@@ -267,19 +342,21 @@ func _fire_piercing_hitscan(
 				direction * profile.impact_impulse,
 				hit_position - hit_body.global_position
 			)
+			var shot_damage := _roll_damage()
+			var critical_impact := last_was_critical
 			if collider != null and collider.has_method("apply_damage"):
 				collider.call(
 					"apply_damage",
-					_roll_damage(),
+					shot_damage,
 					tank_body
 				)
 			else:
 				hit_body.apply_damage(
-					_roll_damage(),
+					shot_damage,
 					tank_body as TankController
 				)
 			_apply_secondary_damage(hit_body)
-			_spawn_impact(hit_position, hit_normal)
+			_spawn_impact(hit_position, hit_normal, critical_impact)
 			_spawn_impact_audio(hit_position)
 
 		# Ignore every collider belonging to this tank before tracing onward, so
@@ -310,10 +387,13 @@ func _spawn_projectile(position: Vector3, direction: Vector3) -> void:
 		tank_body,
 		profile.projectile_radius,
 		_load_texture(profile.projectile_texture_path),
+		_load_texture(profile.projectile_launch_texture_path),
 		profile.projectile_frames,
 		profile.projectile_fps,
 		profile.projectile_start_tint,
 		profile.projectile_end_tint,
+		profile.projectile_color_hold_duration,
+		profile.projectile_launch_duration,
 		_load_texture(profile.impact_texture_path),
 		profile.impact_frames,
 		profile.impact_fps,
@@ -321,7 +401,7 @@ func _spawn_projectile(position: Vector3, direction: Vector3) -> void:
 	)
 
 
-func _spawn_impact(position: Vector3, normal: Vector3) -> void:
+func _spawn_impact(position: Vector3, normal: Vector3, critical: bool = false) -> void:
 	if not ResourceLoader.exists(profile.impact_texture_path):
 		return
 	var effect := ImpactFlipbook.new()
@@ -334,6 +414,11 @@ func _spawn_impact(position: Vector3, normal: Vector3) -> void:
 	)
 	_get_effect_parent().add_child(effect)
 	effect.global_position = position + normal * 0.06
+	if critical:
+		var electricity := CRITICAL_IMPACT_EFFECT.new()
+		_get_effect_parent().add_child(electricity)
+		electricity.global_position = position + normal * 0.14
+		electricity.configure()
 
 
 func _spawn_impact_audio(position: Vector3) -> void:
@@ -342,6 +427,7 @@ func _spawn_impact_audio(position: Vector3) -> void:
 	var player := AudioStreamPlayer3D.new()
 	player.stream = load(profile.impact_sound_path) as AudioStream
 	player.volume_db = profile.shot_volume_db - 2.0
+	player.bus = &"SFX"
 	player.max_distance = profile.audible_distance_m
 	player.finished.connect(player.queue_free)
 	_get_effect_parent().add_child(player)
@@ -414,6 +500,7 @@ func _play_one_shot_audio() -> void:
 	var voice := AudioStreamPlayer3D.new()
 	voice.stream = shot_audio.stream
 	voice.volume_db = profile.shot_volume_db
+	voice.bus = &"SFX"
 	voice.max_distance = profile.audible_distance_m
 	voice.unit_size = shot_audio.unit_size
 	voice.finished.connect(voice.queue_free)
@@ -424,8 +511,15 @@ func _play_one_shot_audio() -> void:
 func _set_continuous_fire_active(active: bool) -> void:
 	var was_active := _continuous_active
 	_continuous_active = active
+	var can_emit := active
+	if can_emit and muzzle_point != null:
+		var direction := -muzzle_point.global_basis.z.normalized()
+		can_emit = _find_muzzle_obstruction(
+			muzzle_point.global_position + direction * 0.12,
+			direction
+		).is_empty()
 	if _firebird_stream != null:
-		_firebird_stream.emitting = active
+		_firebird_stream.emitting = can_emit
 	if muzzle_flash != null:
 		# Firebird illuminates the emitted flame volume, not a white muzzle ribbon.
 		muzzle_flash.set_continuous_glow(false)
@@ -469,10 +563,17 @@ func _setup_firebird_stream() -> void:
 	_firebird_stream.particle_lifetime = profile.flame_lifetime
 	_firebird_stream.particles_per_second = profile.flame_particles_per_second
 	_firebird_stream.spread_degrees = profile.spread_degrees
+	_firebird_stream.prepare_pool()
 
 
 func _spawn_charge_effect() -> void:
 	_cancel_charge_effect()
+	var direction := -muzzle_point.global_basis.z.normalized()
+	if not _find_muzzle_obstruction(
+		muzzle_point.global_position + direction * 0.12,
+		direction
+	).is_empty():
+		return
 	var textures: Array[Texture2D] = [
 		_load_texture(profile.charge_part1_texture_path),
 		_load_texture(profile.charge_part2_texture_path),
@@ -482,7 +583,16 @@ func _spawn_charge_effect() -> void:
 		return
 	_railgun_charge_effect = RailgunChargeEffect.new()
 	muzzle_point.add_child(_railgun_charge_effect)
-	_railgun_charge_effect.configure(textures, profile.charge_time, profile.beam_tint)
+	# The authored marker sits on the metal cap. Move the complete charge effect
+	# beyond it so no frame, ring or light overlaps the turret body.
+	_railgun_charge_effect.position = Vector3(0.0, 0.0, -0.42)
+	_railgun_charge_effect.configure(
+		textures,
+		profile.charge_time,
+		profile.beam_tint,
+		profile.charge_light_energy,
+		profile.charge_light_range
+	)
 
 
 func _cancel_charge_effect() -> void:
@@ -527,6 +637,72 @@ func _apply_secondary_damage(hit_body: TankController) -> void:
 	)
 
 
+func _apply_splash_damage(impact_position: Vector3, direct_hit: TankController) -> void:
+	if profile.splash_radius_m <= 0.0 or profile.splash_damage_multiplier <= 0.0:
+		return
+	var owner := tank_body as TankController
+	# Thunder opts into close-range self-damage through its profile. Other
+	# weapons keep the legacy zero-self-damage behaviour.
+	if owner != null and profile.splash_self_damage_multiplier > 0.0:
+		var owner_point := owner.get_aim_point()
+		var owner_distance := impact_position.distance_to(owner_point)
+		if owner_distance <= profile.splash_radius_m:
+			var owner_falloff := lerpf(
+				1.0, 0.30, owner_distance / maxf(profile.splash_radius_m, 0.01)
+			)
+			owner.apply_damage(
+				profile.damage
+					* profile.splash_self_damage_multiplier
+					* owner_falloff,
+				owner
+			)
+	for node: Node in get_tree().get_nodes_in_group(&"damageable_tanks"):
+		var candidate := node as TankController
+		if (
+			candidate == null
+			or candidate == direct_hit
+			or candidate == owner
+			or not candidate.is_alive
+			or candidate.spawn_protection_remaining > 0.0
+			or (owner != null and candidate.team_id == owner.team_id)
+		):
+			continue
+		var aim_point := candidate.get_aim_point()
+		var distance := impact_position.distance_to(aim_point)
+		if distance > profile.splash_radius_m:
+			continue
+		var query := PhysicsRayQueryParameters3D.create(
+			impact_position + Vector3.UP * 0.12,
+			aim_point,
+			5
+		)
+		query.exclude = _get_shot_exclusions()
+		query.collide_with_areas = true
+		query.collide_with_bodies = true
+		var obstruction := get_world_3d().direct_space_state.intersect_ray(query)
+		if not obstruction.is_empty():
+			var obstruction_body := _resolve_tank_body(
+				obstruction["collider"] as CollisionObject3D
+			)
+			if obstruction_body != candidate:
+				continue
+		var falloff := lerpf(1.0, 0.38, distance / profile.splash_radius_m)
+		candidate.apply_damage(
+			profile.damage * profile.splash_damage_multiplier * falloff * _get_damage_multiplier(),
+			owner
+		)
+		var radial := candidate.global_position - impact_position
+		radial.y = maxf(radial.y, 0.16)
+		if radial.length_squared() > 0.01:
+			candidate.apply_weapon_impact(
+				radial.normalized()
+				* profile.impact_impulse
+				* profile.splash_impulse_multiplier
+				* falloff,
+				aim_point - candidate.global_position
+			)
+
+
 func _resolve_tank_body(collider: CollisionObject3D) -> TankController:
 	if collider is TankController:
 		return collider as TankController
@@ -546,31 +722,42 @@ func _resolve_auto_aim(base_direction: Vector3) -> Vector3:
 			continue
 		if tank_body is TankController and candidate.team_id == (tank_body as TankController).team_id:
 			continue
-		var aim_point := candidate.get_turret_aim_point()
-		var offset := aim_point - muzzle_point.global_position
-		if offset.length() > profile.range_m or offset.length_squared() < 0.01:
-			continue
-		var local := muzzle_point.global_basis.inverse() * offset.normalized()
-		var horizontal_angle := absf(rad_to_deg(atan2(local.x, -local.z)))
-		var horizontal_length := maxf(Vector2(local.x, local.z).length(), 0.001)
-		var vertical_angle := absf(rad_to_deg(atan2(local.y, horizontal_length)))
-		if (
-			horizontal_angle > profile.auto_aim_horizontal_degrees
-			or vertical_angle > profile.auto_aim_vertical_degrees
-		):
-			continue
-		if not _has_auto_aim_line_of_sight(candidate, aim_point):
-			continue
-		var score := horizontal_angle * 2.0 + vertical_angle * 0.35 + offset.length() * 0.001
-		if score < best_score:
-			best_score = score
-			# Tanki-style auto aim corrects the height mismatch (especially Mammoth)
-			# without stealing horizontal aim from the player.
-			var vertical_sine := clampf(local.y, -0.95, 0.95)
-			var vertical_cosine := sqrt(maxf(1.0 - vertical_sine * vertical_sine, 0.01))
-			best_direction = (
-				muzzle_point.global_basis * Vector3(0.0, vertical_sine, -vertical_cosine)
-			).normalized()
+		# Sample both turret and hull. A single point at the turret centre could be
+		# hidden by a low wall even when most of the target was clearly exposed.
+		var aim_points: Array[Vector3] = [
+			candidate.get_turret_aim_point(),
+			candidate.get_aim_point(),
+			candidate.global_position
+				+ candidate.global_basis.y.normalized()
+				* candidate.handling.aim_target_height * 0.58,
+		]
+		for aim_point: Vector3 in aim_points:
+			var offset := aim_point - muzzle_point.global_position
+			if offset.length() > profile.range_m or offset.length_squared() < 0.01:
+				continue
+			var local := muzzle_point.global_basis.inverse() * offset.normalized()
+			var horizontal_angle := absf(rad_to_deg(atan2(local.x, -local.z)))
+			var horizontal_length := maxf(Vector2(local.x, local.z).length(), 0.001)
+			var vertical_angle := absf(rad_to_deg(atan2(local.y, horizontal_length)))
+			# Horizontal assistance must never steer the turret for the player. Keep
+			# a narrow left/right cone, but retain the generous vertical correction
+			# needed to catch tall Mammoth hulls, ramps and airborne targets.
+			if (
+				horizontal_angle > profile.auto_aim_horizontal_degrees * 0.62
+				or vertical_angle > profile.auto_aim_vertical_degrees * 1.08
+			):
+				continue
+			if not _has_auto_aim_line_of_sight(candidate, aim_point):
+				continue
+			var score := horizontal_angle * 2.15 + vertical_angle * 0.34 + offset.length() * 0.001
+			if score < best_score:
+				best_score = score
+				var assisted_local := Vector3(
+					local.x * 0.28,
+					local.y * 0.86,
+					-absf(local.z)
+				).normalized()
+				best_direction = (muzzle_point.global_basis * assisted_local).normalized()
 	return best_direction
 
 
@@ -595,3 +782,23 @@ func _get_shot_exclusions() -> Array[RID]:
 		if area != null:
 			exclusions.append(area.get_rid())
 	return exclusions
+
+
+func _find_muzzle_obstruction(ray_start: Vector3, direction: Vector3) -> Dictionary:
+	if tank_body == null or muzzle_point == null:
+		return {}
+	var turret_anchor := muzzle_point.get_parent_node_3d()
+	var barrel_origin := muzzle_point.global_position - direction * 1.4
+	if turret_anchor != null:
+		barrel_origin = (
+			turret_anchor.global_position
+			+ turret_anchor.global_basis.y.normalized() * 0.12
+		)
+	var barrel_finish := ray_start + direction * 0.20
+	if barrel_origin.distance_squared_to(barrel_finish) < 0.01:
+		return {}
+	var query := PhysicsRayQueryParameters3D.create(barrel_origin, barrel_finish, 1)
+	query.exclude = _get_shot_exclusions()
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	return get_world_3d().direct_space_state.intersect_ray(query)

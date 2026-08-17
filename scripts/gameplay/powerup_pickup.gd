@@ -6,12 +6,14 @@ const COLORS := {
 	"double_armor": Color(0.10, 0.62, 1.0),
 	"speed_boost": Color(0.20, 1.0, 0.42),
 	"repair_kit": Color(0.30, 1.0, 0.52),
+	"gold_box": Color(1.0, 0.78, 0.10),
 }
 const LABELS := {
 	"double_damage": "2× DMG",
 	"double_armor": "2× ARMOR",
 	"speed_boost": "+20% SPEED",
 	"repair_kit": "REPAIR KIT",
+	"gold_box": "GOLD BOX",
 }
 const BOX_MODEL_PATH := "res://assets/local_generated/powerups/box.glb"
 const PARACHUTE_TEXTURE_PATH := "res://assets/local_generated/powerups/parachute.jpg"
@@ -21,21 +23,24 @@ const PICKUP_SOUND_PATHS := {
 	"double_armor": "res://assets/local_generated/powerups/pickup_double_armor.mp3",
 	"speed_boost": "res://assets/local_generated/powerups/pickup_speed_boost.mp3",
 	"repair_kit": "res://assets/local_generated/powerups/pickup_repair_kit.mp3",
+	"gold_box": "",
 }
 const PICKUP_SOUND_VOLUME := {
 	"double_damage": -2.5,
 	"double_armor": -3.5,
 	"speed_boost": -4.0,
 	"repair_kit": -3.0,
+	"gold_box": -2.0,
 }
 const BOX_TEXTURES := {
 	"double_damage": "res://assets/local_generated/powerups/double_damage.jpg",
 	"double_armor": "res://assets/local_generated/powerups/double_armor.jpg",
 	"speed_boost": "res://assets/local_generated/powerups/speed_boost.jpg",
 	"repair_kit": "res://assets/local_generated/powerups/repair.jpg",
+	"gold_box": "res://assets/local_generated/powerups/gold/gold_box.jpg",
 }
 
-@export_enum("double_damage", "double_armor", "speed_boost", "repair_kit") var kind: String = "double_damage"
+@export_enum("double_damage", "double_armor", "speed_boost", "repair_kit", "gold_box") var kind: String = "double_damage"
 @export_range(1.0, 60.0, 1.0) var effect_duration: float = 20.0
 @export var ground_height: float = 1.0
 
@@ -47,6 +52,7 @@ var _mesh_root: Node3D
 var _parachute_root: Node3D
 var _drop_zone: PowerupDropZone
 var _fade_materials: Array[StandardMaterial3D] = []
+var _parachute_fade_materials: Array[StandardMaterial3D] = []
 var _pickup_light: OmniLight3D
 var _collected: bool = false
 
@@ -56,6 +62,7 @@ func _ready() -> void:
 	collision_mask = 2
 	monitoring = true
 	monitorable = true
+	add_to_group(&"supply_pickups")
 	body_entered.connect(_on_body_entered)
 	_build_visual()
 	_base_height = ground_height
@@ -71,7 +78,7 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	if not _landed:
-		_fall_speed = minf(_fall_speed + 18.0 * delta, 20.0)
+		_fall_speed = minf(_fall_speed + 10.5 * delta, 7.2)
 		global_position.y -= _fall_speed * delta
 		if global_position.y <= ground_height:
 			global_position.y = ground_height
@@ -156,44 +163,48 @@ func _apply_material(root: Node, material: Material) -> void:
 func _build_parachute() -> void:
 	_parachute_root = Node3D.new()
 	_parachute_root.name = "OriginalParachute"
-	_parachute_root.position = Vector3(0, 3.2, 0)
+	_parachute_root.position = Vector3(0, 3.55, 0)
 	add_child(_parachute_root)
 	var canopy_material := _make_textured_material(PARACHUTE_TEXTURE_PATH, Color(0.78, 0.84, 0.82))
 	canopy_material.cull_mode = BaseMaterial3D.CULL_BACK
+	_parachute_fade_materials.append(canopy_material)
 	var canopy_mesh := SphereMesh.new()
-	canopy_mesh.radius = 2.15
-	canopy_mesh.height = 1.35
-	canopy_mesh.radial_segments = 32
-	canopy_mesh.rings = 8
+	canopy_mesh.radius = 2.30
+	canopy_mesh.height = 1.65
+	canopy_mesh.radial_segments = 40
+	canopy_mesh.rings = 12
 	canopy_mesh.is_hemisphere = true
 	canopy_mesh.material = canopy_material
 	var canopy := MeshInstance3D.new()
 	canopy.name = "ParachuteCanopy"
 	canopy.mesh = canopy_mesh
-	canopy.scale = Vector3(1.0, 0.72, 1.0)
+	canopy.scale = Vector3(1.0, 0.64, 1.0)
 	_parachute_root.add_child(canopy)
 	var inside_material := _make_textured_material(
 		PARACHUTE_INSIDE_TEXTURE_PATH,
 		Color(0.38, 0.42, 0.42)
 	)
 	inside_material.cull_mode = BaseMaterial3D.CULL_FRONT
+	_parachute_fade_materials.append(inside_material)
 	var inside_canopy := MeshInstance3D.new()
 	inside_canopy.name = "ParachuteCanopyInside"
 	var inside_mesh := SphereMesh.new()
-	inside_mesh.radius = 2.13
-	inside_mesh.height = 1.33
-	inside_mesh.radial_segments = 32
-	inside_mesh.rings = 8
+	inside_mesh.radius = 2.28
+	inside_mesh.height = 1.62
+	inside_mesh.radial_segments = 40
+	inside_mesh.rings = 12
 	inside_mesh.is_hemisphere = true
 	inside_mesh.material = inside_material
 	inside_canopy.mesh = inside_mesh
-	inside_canopy.scale = Vector3(1.0, 0.72, 1.0)
+	inside_canopy.scale = Vector3(1.0, 0.64, 1.0)
 	_parachute_root.add_child(inside_canopy)
 	var cord_material := StandardMaterial3D.new()
 	cord_material.albedo_color = Color(0.72, 0.70, 0.62)
-	for x in [-1.35, 1.35]:
-		for z in [-1.35, 1.35]:
-			_add_parachute_cord(Vector3(x, -0.2, z), Vector3(x * 0.34, -2.55, z * 0.34), cord_material)
+	for index in 8:
+		var angle := TAU * float(index) / 8.0
+		var canopy_point := Vector3(cos(angle) * 1.78, -0.22, sin(angle) * 1.78)
+		var box_point := Vector3(cos(angle) * 0.46, -2.90, sin(angle) * 0.46)
+		_add_parachute_cord(canopy_point, box_point, cord_material)
 
 
 func _add_parachute_cord(start: Vector3, finish: Vector3, material: Material) -> void:
@@ -222,9 +233,11 @@ func _release_parachute() -> void:
 	tween.set_parallel(true)
 	tween.set_trans(Tween.TRANS_SINE)
 	tween.set_ease(Tween.EASE_OUT)
-	tween.tween_property(parachute, "position", parachute.position + Vector3(2.2, 0.55, 0.7), 1.15)
-	tween.tween_property(parachute, "rotation", parachute.rotation + Vector3(0.18, 0.30, -0.62), 1.15)
-	tween.tween_property(parachute, "scale", Vector3(1.05, 0.08, 1.05), 1.15)
+	tween.tween_property(parachute, "position", parachute.position + Vector3(3.0, 0.72, 1.15), 1.75)
+	tween.tween_property(parachute, "rotation", parachute.rotation + Vector3(0.30, 0.42, -0.72), 1.75)
+	tween.tween_property(parachute, "scale", Vector3(0.82, 0.20, 0.82), 1.75)
+	for material: StandardMaterial3D in _parachute_fade_materials:
+		tween.tween_property(material, "albedo_color:a", 0.0, 1.75)
 	tween.chain().tween_callback(parachute.queue_free)
 
 
@@ -237,7 +250,10 @@ func _on_body_entered(body: Node3D) -> void:
 	set_deferred("monitorable", false)
 	for node: Node in find_children("*", "CollisionShape3D", true, false):
 		(node as CollisionShape3D).set_deferred("disabled", true)
-	tank.activate_powerup(kind, effect_duration)
+	if kind == "gold_box":
+		tank.collect_currency(1000)
+	else:
+		tank.activate_powerup(kind, effect_duration)
 	_play_pickup_sound()
 	if is_instance_valid(_parachute_root):
 		_parachute_root.queue_free()
@@ -276,6 +292,7 @@ func _play_pickup_sound() -> void:
 	var player := AudioStreamPlayer3D.new()
 	player.stream = load(sound_path) as AudioStream
 	player.volume_db = float(PICKUP_SOUND_VOLUME.get(kind, -4.0))
+	player.bus = &"SFX"
 	player.finished.connect(player.queue_free)
 	var parent := get_tree().current_scene if get_tree().current_scene != null else get_tree().root
 	parent.add_child(player)

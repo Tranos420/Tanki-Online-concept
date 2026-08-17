@@ -17,12 +17,14 @@ const KEY_BINDINGS: Dictionary = {
 	&"camera_up": [KEY_E],
 	&"cycle_weapon": [KEY_T],
 	&"cycle_hull": [KEY_H],
+	&"cycle_paint": [KEY_P],
 	&"toggle_weapon_modification": [KEY_V],
 	&"toggle_hull_modification": [KEY_B],
 	&"cycle_test_map": [KEY_M],
 	&"cycle_game_mode": [KEY_G],
 	&"cycle_ally_order": [KEY_J],
 	&"show_scoreboard": [KEY_TAB],
+	&"drop_flag": [KEY_F],
 }
 
 

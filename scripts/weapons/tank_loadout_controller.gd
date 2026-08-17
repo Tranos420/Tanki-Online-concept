@@ -1,7 +1,7 @@
 class_name TankLoadoutController
 extends Node
 
-const WEAPONS := ["smoky", "firebird", "twins", "railgun"]
+const WEAPONS := ["smoky", "firebird", "twins", "railgun", "thunder"]
 
 @export var visuals_path: NodePath
 @export var weapon_path: NodePath
@@ -23,7 +23,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var next_index := (WEAPONS.find(weapon_name) + 1) % WEAPONS.size()
 		select_weapon(WEAPONS[next_index])
 	elif event.is_action_pressed(&"toggle_weapon_modification"):
-		modification = 1 - modification
+		modification = (modification + 1) % 3
 		_apply_loadout()
 
 
@@ -51,5 +51,6 @@ func _apply_loadout() -> void:
 		base + "details.png",
 		base + "lightmap.jpg",
 		base + "paint.jpg",
-		"%s M%d" % [weapon_name.capitalize(), modification]
+		"%s M%d" % [weapon_name.capitalize(), modification],
+		visuals.paint_tint
 	)

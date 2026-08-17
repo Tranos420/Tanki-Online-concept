@@ -8,7 +8,7 @@ extends Node3D
 @export_file("*.mp3", "*.wav", "*.ogg") var rotation_sound_path: String = (
 	"res://assets/local_generated/audio/turrets/rotation.mp3"
 )
-@export_range(-40.0, 6.0, 0.1) var rotation_volume_db: float = -10.0
+@export_range(-40.0, 6.0, 0.1) var rotation_volume_db: float = -7.0
 @export_range(0.01, 1.0, 0.01) var audio_fade_in_seconds: float = 0.10
 @export_range(0.01, 1.0, 0.01) var audio_fade_out_seconds: float = 0.07
 
@@ -23,6 +23,7 @@ func _ready() -> void:
 	_rotation_audio = AudioStreamPlayer3D.new()
 	_rotation_audio.name = "TurretRotationAudio"
 	_rotation_audio.volume_db = -60.0
+	_rotation_audio.bus = &"SFX"
 	_rotation_audio.max_distance = 55.0
 	add_child(_rotation_audio)
 	if ResourceLoader.exists(rotation_sound_path):

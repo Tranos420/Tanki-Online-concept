@@ -10,6 +10,7 @@ var _tank: TankController
 var _visuals: TankVisualAssembler
 var _health_label: Label
 var _supply_status: SupplyStatusHud
+var _refresh_remaining: float = 0.0
 
 @onready var debug_panel: Control = get_node("DebugPanel") as Control
 @onready var debug_label: Label = get_node("DebugPanel/Margin/DebugText") as Label
@@ -24,10 +25,13 @@ func _ready() -> void:
 	_set_debug_visible(false)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if Input.is_action_just_pressed(&"toggle_debug"):
 		_set_debug_visible(not _debug_visible)
-
+	_refresh_remaining -= delta
+	if _refresh_remaining > 0.0:
+		return
+	_refresh_remaining = 0.10
 	if _visuals != null:
 		asset_warning.visible = not _visuals.loaded_successfully
 		asset_warning.text = _visuals.status

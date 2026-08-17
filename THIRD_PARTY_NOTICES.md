@@ -1,5 +1,11 @@
 # Third-party notices
 
+## Poly Haven map textures
+
+`Concrete Wall 007` and `Metal Plate` are distributed under CC0 and are used
+for the neutral concrete/metal map materials. Source links and checksums are in
+`assets/local_generated/maps/internet/README.txt`.
+
 ## Tanki Online asset samples
 
 - Source repository: `https://github.com/terminal-cs/TO-Assets`

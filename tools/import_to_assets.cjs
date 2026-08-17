@@ -257,7 +257,7 @@ async function main() {
   );
 
   for (const hull of ["wasp", "viking", "mamoth"]) {
-    for (const modification of [0, 1]) {
+    for (const modification of [0, 1, 2]) {
     if (hull === "viking" && modification === 0) continue;
     const hullName = hull === "mamoth" ? "mammoth" : hull;
     const variant = `${hullName}_m${modification}`;
@@ -281,8 +281,8 @@ async function main() {
     }
   }
 
-  for (const weapon of ["smoky", "firebird", "twins", "railgun"]) {
-    for (const modification of [0, 1]) {
+  for (const weapon of ["smoky", "firebird", "twins", "railgun", "thunder"]) {
+    for (const modification of [0, 1, 2]) {
       if (weapon === "smoky" && modification === 0) continue;
       const variant = `${weapon}_m${modification}`;
       const sourceFolder = path.join("Turrets", weapon, `m${modification}`);
@@ -308,16 +308,24 @@ async function main() {
           ]);
         }
       }
-      const soundName = weapon === "firebird"
-        ? "flamethrower.mp3"
-        : weapon === "twins"
-          ? "plazma_shot.mp3"
-          : weapon === "railgun"
-            ? "railgun.mp3"
-            : "smoky_shot.mp3";
+      const soundName = ({
+        firebird: "flamethrower.mp3",
+        twins: "plazma_shot.mp3",
+        railgun: "railgun.mp3",
+        thunder: "thunder_shot.mp3",
+        smoky: "smoky_shot.mp3",
+      })[weapon];
       copyPreservingSource(sourceRoot, projectRoot, path.join("Turrets", weapon, soundName), [
         path.join("assets", "local_generated", "turrets", variant, soundName),
       ]);
+      if (weapon === "thunder") {
+        copyPreservingSource(
+          sourceRoot,
+          projectRoot,
+          path.join("Turrets", weapon, "thunder_fire.mp3"),
+          [path.join("assets", "local_generated", "turrets", variant, "thunder_fire.mp3")]
+        );
+      }
       writeRuntimeModel(
         projectRoot,
         path.join("assets", "local_generated", "turrets", variant, "turret.glb"),
@@ -343,6 +351,10 @@ async function main() {
     [path.join("Battle", "Boxes", "Parachute", "para_in.jpg"), "parachute_inside.jpg"],
     [path.join("Battle", "Boxes", "Normal boxes", "cords.png"), "cords.png"],
     [path.join("Battle", "Boxes", "bonus.mp3"), "pickup.mp3"],
+    [path.join("Battle", "Boxes", "Supply", "Sounds", "DoubleDamageActivation.mp3"), "pickup_double_damage.mp3"],
+    [path.join("Battle", "Boxes", "Supply", "Sounds", "DoubleArmourActivation.mp3"), "pickup_double_armor.mp3"],
+    [path.join("Battle", "Boxes", "Supply", "Sounds", "SpeedBoostActivation.mp3"), "pickup_speed_boost.mp3"],
+    [path.join("Battle", "Boxes", "Supply", "Sounds", "Activate repair.mp3"), "pickup_repair_kit.mp3"],
   ]) {
     copyPreservingSource(sourceRoot, projectRoot, source, [
       path.join("assets", "local_generated", "powerups", target),

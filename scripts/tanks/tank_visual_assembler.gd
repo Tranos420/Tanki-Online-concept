@@ -21,6 +21,7 @@ var hull_label: String = "Viking / Medium"
 var turret_label: String = "Smoky M0"
 
 var _tank_shader: Shader = preload("res://shaders/classic_tank.gdshader")
+var _tank_fade_shader: Shader = preload("res://shaders/classic_tank_fade.gdshader")
 var _tank_materials: Array[ShaderMaterial] = []
 var _hull_materials: Array[ShaderMaterial] = []
 var _turret_materials: Array[ShaderMaterial] = []
@@ -30,6 +31,8 @@ var _turret_instance: Node3D
 var _tank: TankController
 var _left_track_offset: float = 0.0
 var _right_track_offset: float = 0.0
+var _death_fade_amount: float = 0.0
+var _spawn_ghost_amount: float = 0.0
 const DESTROYED_DETAILS_PATH := "res://assets/local_generated/death/dead.jpg"
 
 
@@ -42,8 +45,11 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _tank == null or _hull_track_materials.is_empty():
 		return
+	# Wrecks never animate their tracks from residual physics velocity.
+	if not _tank.is_alive:
+		return
 	# Track UVs follow real hull motion, including coasting and differential
-	# turning. This works for every M0/M1 hull because surfaces are discovered
+	# turning. This works for every M0/M1/M2 hull because surfaces are discovered
 	# from the imported material named "track".
 	var half_track_width := 1.45
 	var left_speed := _tank.last_forward_speed - _tank.last_yaw_speed * half_track_width
@@ -96,6 +102,7 @@ func _assemble_visuals() -> bool:
 		turret_pivot.position = turret_pivot.get_parent_node_3d().to_local(
 			imported_mount.global_position
 		)
+		_sync_camera_focus(turret_pivot)
 	else:
 		push_warning("TurretMount marker missing; using configured fallback position.")
 
@@ -110,17 +117,7 @@ func _assemble_visuals() -> bool:
 		false
 	)
 
-	var imported_muzzle := turret_instance.find_child("MuzzlePoint", true, false) as Node3D
-	if imported_muzzle != null:
-		var muzzle_global := imported_muzzle.global_position
-		var alternate_muzzle := turret_instance.find_child(
-			"MuzzlePointAlternate", true, false
-		) as Node3D
-		if alternate_muzzle != null:
-			muzzle_global = (muzzle_global + alternate_muzzle.global_position) * 0.5
-		muzzle_point.position = turret_pivot.to_local(muzzle_global)
-	else:
-		push_warning("MuzzlePoint marker missing; using configured fallback position.")
+	_sync_muzzle_point(turret_instance, turret_pivot, muzzle_point, true)
 
 	_update_status()
 	return true
@@ -152,11 +149,13 @@ func replace_hull(
 	_apply_classic_material(
 		hull_instance, new_details_path, new_lightmap_path, new_paint_path, tint, true
 	)
+	_apply_instance_transparency()
 	var imported_mount := hull_instance.find_child("TurretMount", true, false) as Node3D
 	if imported_mount != null:
 		turret_pivot.position = turret_pivot.get_parent_node_3d().to_local(
 			imported_mount.global_position
 		)
+		_sync_camera_focus(turret_pivot)
 	hull_label = label
 	_update_status()
 	return true
@@ -188,15 +187,8 @@ func replace_turret(
 	_apply_classic_material(
 		turret_instance, new_details_path, new_lightmap_path, new_paint_path, tint, false
 	)
-	var imported_muzzle := turret_instance.find_child("MuzzlePoint", true, false) as Node3D
-	if imported_muzzle != null:
-		var muzzle_global := imported_muzzle.global_position
-		var alternate_muzzle := turret_instance.find_child(
-			"MuzzlePointAlternate", true, false
-		) as Node3D
-		if alternate_muzzle != null:
-			muzzle_global = (muzzle_global + alternate_muzzle.global_position) * 0.5
-		muzzle_point.position = turret_pivot.to_local(muzzle_global)
+	_apply_instance_transparency()
+	_sync_muzzle_point(turret_instance, turret_pivot, muzzle_point, false)
 	turret_label = label
 	_update_status()
 	return true
@@ -220,9 +212,7 @@ func _apply_classic_material(
 	tint: Color = Color.WHITE,
 	is_hull: bool = false
 ) -> void:
-	var mesh_nodes := root.find_children("*", "MeshInstance3D", true, false)
-	for node: Node in mesh_nodes:
-		var mesh_instance := node as MeshInstance3D
+	for mesh_instance: MeshInstance3D in _collect_mesh_instances(root):
 		if mesh_instance == null or mesh_instance.mesh == null:
 			continue
 		mesh_instance.visible = true
@@ -283,6 +273,7 @@ func _create_classic_material(
 	material.set_shader_parameter("destroyed_amount", 0.0)
 	material.set_shader_parameter("burn_amount", 0.0)
 	material.set_shader_parameter("death_fade_amount", 0.0)
+	material.set_shader_parameter("spawn_ghost_amount", 0.0)
 	material.set_meta("normal_details_texture", _load_texture(details_path))
 	_tank_materials.append(material)
 	if is_track_surface:
@@ -311,10 +302,38 @@ func set_burning_visual(amount: float) -> void:
 
 
 func set_death_fade(amount: float) -> void:
+	_death_fade_amount = clampf(amount, 0.0, 1.0)
 	for material: ShaderMaterial in _tank_materials:
 		if not _is_live_tank_material(material):
 			continue
-		material.set_shader_parameter("death_fade_amount", clampf(amount, 0.0, 1.0))
+		# The fade shader does not write transparent wreck surfaces to the depth
+		# buffer, so the user can see the inner/back geometry during disappearance.
+		material.shader = _tank_fade_shader if _death_fade_amount > 0.001 else _tank_shader
+		material.set_shader_parameter("death_fade_amount", _death_fade_amount)
+	_apply_instance_transparency()
+
+
+func set_spawn_ghost(amount: float) -> void:
+	_spawn_ghost_amount = clampf(amount, 0.0, 0.85)
+	for material: ShaderMaterial in _tank_materials:
+		if _is_live_tank_material(material):
+			material.set_shader_parameter("spawn_ghost_amount", _spawn_ghost_amount)
+	_apply_instance_transparency()
+
+
+func _apply_instance_transparency() -> void:
+	for root: Node3D in [_hull_instance, _turret_instance]:
+		if not is_instance_valid(root):
+			continue
+		for mesh: MeshInstance3D in _collect_mesh_instances(root):
+			# The shader owns the real smooth fade. Keeping instance transparency at
+			# zero avoids applying opacity twice and makes hull/turret disappear as one.
+			mesh.transparency = 0.0
+			mesh.cast_shadow = (
+				GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if _spawn_ghost_amount > 0.0 or _death_fade_amount > 0.02
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			)
 
 
 func _load_texture(path: String) -> Texture2D:
@@ -330,6 +349,46 @@ func set_alternate_paint_blending(enabled: bool) -> void:
 		material.set_shader_parameter("alternate_paint_blending", enabled)
 
 
+func set_paint_tint(tint: Color) -> void:
+	paint_tint = tint
+	for material: ShaderMaterial in _tank_materials:
+		if _is_live_tank_material(material):
+			material.set_shader_parameter("paint_tint", paint_tint)
+
+
+func _sync_camera_focus(turret_pivot: Node3D) -> void:
+	if _tank == null or turret_pivot == null:
+		return
+	var camera_pivot := _tank.get_node_or_null("CameraPivot") as Marker3D
+	if camera_pivot == null:
+		return
+	# Keep the same framing used by Viking, but anchor it to the actual imported
+	# turret mount. Mammoth's mount is 1.28 m behind the old fixed camera marker.
+	camera_pivot.position = (
+		_tank.to_local(turret_pivot.global_position) + Vector3(0.0, 0.25, -0.09)
+	)
+
+
+func _sync_muzzle_point(
+	turret_instance: Node3D,
+	turret_pivot: Node3D,
+	muzzle_point: Marker3D,
+	warn_if_missing: bool
+) -> void:
+	var imported_muzzle := turret_instance.find_child("MuzzlePoint", true, false) as Node3D
+	if imported_muzzle == null:
+		if warn_if_missing:
+			push_warning("MuzzlePoint marker missing; using configured fallback position.")
+		return
+	var muzzle_global := imported_muzzle.global_position
+	var alternate_muzzle := turret_instance.find_child(
+		"MuzzlePointAlternate", true, false
+	) as Node3D
+	if alternate_muzzle != null:
+		muzzle_global = (muzzle_global + alternate_muzzle.global_position) * 0.5
+	muzzle_point.position = turret_pivot.to_local(muzzle_global)
+
+
 func _get_alternate_paint_blending() -> bool:
 	if not has_node("/root/GraphicsSettings"):
 		return false
@@ -342,7 +401,7 @@ func _is_live_tank_material(material: ShaderMaterial) -> bool:
 	return (
 		is_instance_valid(material)
 		and material.shader != null
-		and material.shader == _tank_shader
+		and (material.shader == _tank_shader or material.shader == _tank_fade_shader)
 	)
 
 
@@ -367,8 +426,7 @@ func _count_visible_meshes(root: Node3D) -> int:
 	if not is_instance_valid(root) or not root.is_visible_in_tree():
 		return 0
 	var count := 0
-	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
-		var mesh_instance := node as MeshInstance3D
+	for mesh_instance: MeshInstance3D in _collect_mesh_instances(root):
 		if (
 			mesh_instance != null
 			and mesh_instance.mesh != null
@@ -376,3 +434,14 @@ func _count_visible_meshes(root: Node3D) -> int:
 		):
 			count += 1
 	return count
+
+
+func _collect_mesh_instances(root: Node) -> Array[MeshInstance3D]:
+	var meshes: Array[MeshInstance3D] = []
+	if root is MeshInstance3D:
+		meshes.append(root as MeshInstance3D)
+	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh != null:
+			meshes.append(mesh)
+	return meshes

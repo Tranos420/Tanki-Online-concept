@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="WeaponProfile" load_steps=2 format=3]
+[ext_resource type="Script" path="res://scripts/weapons/weapon_profile.gd" id="1"]
+[resource]
+script = ExtResource("1")
+damage = 17.0
+reload_time = 0.09
+range_m = 13.5
+spread_degrees = 29.0
+continuous_fire = true
+magazine_capacity = 64
+magazine_reload_time = 5.4
+impact_impulse = 270.0
+recoil_impulse = 24.0
+recoil_angular_multiplier = 1.0
+body_recoil_multiplier = 0.10
+turret_rotation_speed_degrees = 116.0
+burning_damage_per_second = 17.0
+burning_duration = 4.2
+muzzle_flash_texture_path = "res://assets/local_generated/turrets/firebird_m2/fireball.png"
+muzzle_pixel_size = 0.024
+flame_frames = 10
+flame_fps = 44.0
+flame_pixel_size = 0.024
+flame_speed = 22.0
+flame_lifetime = 0.62
+flame_particles_per_second = 72.0
+shot_sound_path = "res://assets/local_generated/turrets/firebird_m2/flamethrower.mp3"
+shot_volume_db = -3.0

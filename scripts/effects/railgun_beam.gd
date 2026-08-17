@@ -41,22 +41,22 @@ func configure(
 	# Local Y follows the shot. This lets the original vertical Railgun strip
 	# cover the full discharge while the three outer strands wind around it.
 	global_basis = Basis(right, direction, normal).orthonormalized()
-	_create_core_plane(beam_texture, pixel_size, tint, length, 0.0, 0.78, 0.46, 1.0)
+	_create_core_plane(beam_texture, pixel_size, tint, length, 0.0, 0.92, 0.42, 1.0)
 	_create_core_plane(
 		beam_texture,
 		pixel_size,
 		Color(tint.r, tint.g, tint.b, tint.a * 0.72),
 		length,
 		PI * 0.5,
-		0.46,
-		0.46,
+		0.74,
+		0.38,
 		1.0
 	)
 	# Two faint, only slightly wider copies soften the original strip without
 	# turning the shot into a huge flat wall of light.
 	for rotation_value in [0.0, PI * 0.5]:
 		_create_core_plane(
-			beam_texture, pixel_size, tint, length, rotation_value, 0.055, 0.76, 1.10
+			beam_texture, pixel_size, tint, length, rotation_value, 0.14, 0.58, 1.10
 		)
 	_create_three_strand_helix(length, tint, pixel_size)
 	_create_dynamic_lights(length, tint)
@@ -97,8 +97,8 @@ func _create_three_strand_helix(
 	pixel_size: float
 ) -> void:
 	var mesh := ArrayMesh.new()
-	var radius := maxf(pixel_size * 4.2, 0.040)
-	var width := maxf(pixel_size * 1.18, 0.011)
+	var radius := maxf(pixel_size * 2.6, 0.024)
+	var width := maxf(pixel_size * 0.78, 0.007)
 	for strand in 3:
 		var phase := TAU * float(strand) / 3.0
 		_add_helix_surface(mesh, length, radius, width, phase, false)
@@ -110,7 +110,7 @@ func _create_three_strand_helix(
 	_helix_material.albedo_color = tint
 	_helix_material.emission_enabled = true
 	_helix_material.emission = Color(tint.r, tint.g, tint.b)
-	_helix_material.emission_energy_multiplier = 1.05
+	_helix_material.emission_energy_multiplier = 0.82
 
 	_helix_mesh = MeshInstance3D.new()
 	_helix_mesh.mesh = mesh
@@ -155,8 +155,8 @@ func _create_dynamic_lights(length: float, tint: Color) -> void:
 		var light := OmniLight3D.new()
 		light.position = Vector3(0.0, length * ratio, 0.0)
 		light.light_color = Color(tint.r, tint.g, tint.b)
-		light.light_energy = 1.05 if ratio < 0.1 else 0.38
-		light.omni_range = 5.4 if ratio < 0.1 else 3.8
+		light.light_energy = 0.92 if ratio < 0.1 else 0.28
+		light.omni_range = 5.0 if ratio < 0.1 else 3.3
 		light.shadow_enabled = false
 		add_child(light)
 		light.add_to_group(&"dynamic_weapon_lights")
@@ -166,13 +166,14 @@ func _create_dynamic_lights(length: float, tint: Color) -> void:
 func _process(delta: float) -> void:
 	_elapsed += delta
 	var ratio := clampf(_elapsed / duration, 0.0, 1.0)
-	# Hold the readable shot briefly, then let the three strands unravel for a
-	# full 2.5 seconds instead of blinking away.
-	var fade := smoothstep(0.14, 1.0, ratio)
+	# Match the reference: a very thin textured discharge with a bright core and
+	# a soft halo that fades continuously along the same line. Width grows only
+	# slightly; it never becomes a broad ribbon near the end of the fade.
+	var fade := smoothstep(0.08, 1.0, ratio)
 	var spread := lerpf(
 		1.0,
 		_spread_multiplier,
-		smoothstep(0.24, 1.0, ratio)
+			smoothstep(0.30, 1.0, ratio)
 	)
 	for index in _core_sprites.size():
 		var sprite := _core_sprites[index]
@@ -182,7 +183,7 @@ func _process(delta: float) -> void:
 			base_scale.x * lerpf(
 				1.0,
 				_core_spread_rates[index],
-				smoothstep(0.32, 1.0, ratio)
+				smoothstep(0.38, 1.0, ratio)
 			),
 			base_scale.y * lerpf(1.0, 1.035, ratio),
 			base_scale.z

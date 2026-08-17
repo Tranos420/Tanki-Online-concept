@@ -5,18 +5,18 @@ extends Node
 const HULLS := {
 	"wasp": {
 		"label": "Wasp / Light",
-		"variants": ["wasp_m0", "wasp_m1"],
-		"profiles": ["res://config/tanks/wasp_light.tres", "res://config/tanks/wasp_light_m1.tres"],
+		"variants": ["wasp_m0", "wasp_m1", "wasp_m2"],
+		"profiles": ["res://config/tanks/wasp_light.tres", "res://config/tanks/wasp_light_m1.tres", "res://config/tanks/wasp_light_m2.tres"],
 	},
 	"viking": {
 		"label": "Viking / Medium",
-		"variants": ["viking_m0", "viking_m1"],
-		"profiles": ["res://config/tanks/classic_tanki.tres", "res://config/tanks/classic_tanki_m1.tres"],
+		"variants": ["viking_m0", "viking_m1", "viking_m2"],
+		"profiles": ["res://config/tanks/classic_tanki.tres", "res://config/tanks/classic_tanki_m1.tres", "res://config/tanks/classic_tanki_m2.tres"],
 	},
 	"mammoth": {
 		"label": "Mammoth / Heavy",
-		"variants": ["mammoth_m0", "mammoth_m1"],
-		"profiles": ["res://config/tanks/mammoth_heavy.tres", "res://config/tanks/mammoth_heavy_m1.tres"],
+		"variants": ["mammoth_m0", "mammoth_m1", "mammoth_m2"],
+		"profiles": ["res://config/tanks/mammoth_heavy.tres", "res://config/tanks/mammoth_heavy_m1.tres", "res://config/tanks/mammoth_heavy_m2.tres"],
 	},
 }
 const HULL_ORDER := ["wasp", "viking", "mammoth"]
@@ -38,7 +38,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var next_index := (HULL_ORDER.find(hull_name) + 1) % HULL_ORDER.size()
 		select_hull(HULL_ORDER[next_index])
 	elif event.is_action_pressed(&"toggle_hull_modification"):
-		modification = 1 - modification
+		modification = (modification + 1) % 3
 		_apply_loadout()
 
 
@@ -66,7 +66,7 @@ func _apply_loadout() -> void:
 		base + "lightmap.jpg",
 		base + "paint.jpg",
 		"%s M%d" % [data["label"], modification],
-		Color.WHITE
+		visuals.paint_tint
 	):
 		return
 	tank.apply_handling_profile(profile)

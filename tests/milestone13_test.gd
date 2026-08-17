@@ -182,26 +182,19 @@ func _run() -> void:
 		"Convoy starts with two visible allies and a persistent J-order indicator."
 	)
 	modes._convoy.global_position.z = 45.0
-	modes._process_convoy_breakout(0.1)
+	modes._process_convoy_breakout(modes.CONVOY_PHASE_DURATIONS[0] + 0.1)
 	var ally_ai := modes._ally.get_node("CombatAI") as CombatBotController
 	var engineer_ai := modes._engineer.get_node("CombatAI") as CombatBotController
 	_check(
 		modes._convoy_phase == 1
-		and ally_ai.role == "convoy"
-		and engineer_ai.role == "convoy"
-		and not ally_ai.waypoints.is_empty()
-		and not engineer_ai.waypoints.is_empty()
-		and ally_ai.waypoints[0] != engineer_ai.waypoints[0],
-		"The two allied tanks automatically take separate generator objectives."
+		and ally_ai.role == "escort"
+		and engineer_ai.role == "escort",
+		"Both allied tanks keep protecting the timed service-point defence."
 	)
-	modes._ally.global_position = modes._generator_positions[0]
-	modes._engineer.global_position = modes._generator_positions[1]
-	modes._update_generator_capture(4.1)
-	_check(modes._convoy_phase == 2, "Both generator objectives complete without leaving the player alone.")
-	modes._update_route_choice(8.1)
+	modes._process_convoy_breakout(modes.CONVOY_PHASE_DURATIONS[1] + 0.1)
 	_check(
-		modes._convoy_phase == 3 and modes._route_choice == "safe",
-		"Convoy automatically resumes on the safe route if the player does not choose."
+		modes._convoy_phase == 2,
+		"Convoy automatically resumes after the service defence without route deadlock."
 	)
 	var order_before := modes._ally_order_index
 	modes._cycle_ally_order()

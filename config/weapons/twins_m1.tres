@@ -2,7 +2,7 @@
 [ext_resource type="Script" path="res://scripts/weapons/weapon_profile.gd" id="1"]
 [resource]
 script = ExtResource("1")
-damage = 21.0
+damage = 22.0
 reload_time = 0.29
 range_m = 78.0
 shot_kind = 1
@@ -10,11 +10,11 @@ projectile_speed = 46.0
 projectile_radius = 1.32
 alternate_barrels = true
 barrel_offset_m = 0.63
-impact_impulse = 1260.0
-recoil_impulse = 105.0
-recoil_angular_multiplier = 1.05
-body_recoil_multiplier = 0.14
-turret_rotation_speed_degrees = 78.0
+impact_impulse = 1450.0
+recoil_impulse = 175.0
+recoil_angular_multiplier = 1.20
+body_recoil_multiplier = 0.23
+turret_rotation_speed_degrees = 73.0
 impact_texture_path = "res://assets/local_generated/turrets/twins_m1/explosion.png"
 impact_frames = 10
 impact_fps = 42.0
@@ -22,6 +22,9 @@ impact_pixel_size = 0.0095
 projectile_texture_path = "res://assets/local_generated/turrets/twins_m1/charge.png"
 projectile_frames = 10
 projectile_fps = 40.0
-projectile_start_tint = Color(0.70, 0.94, 1, 1)
-projectile_end_tint = Color(0.92, 0.68, 1, 1)
+projectile_start_tint = Color(0.62, 0.86, 1, 1)
+projectile_end_tint = Color(0.82, 0.58, 1, 1)
+projectile_color_hold_duration = 0.06
+projectile_launch_duration = 0.24
+shot_volume_db = -1.0
 shot_sound_path = "res://assets/local_generated/turrets/twins_m1/plazma_shot.mp3"

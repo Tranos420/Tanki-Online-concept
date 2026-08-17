@@ -7,6 +7,7 @@ const TEXTURES := {
 	"double_armor": "res://assets/local_generated/powerups/drop_zones/double_armor.webp",
 	"speed_boost": "res://assets/local_generated/powerups/drop_zones/speed_boost.webp",
 	"repair_kit": "res://assets/local_generated/powerups/drop_zones/repair_kit.webp",
+	"gold_box": "res://assets/local_generated/powerups/drop_zones/gold_box.webp",
 }
 
 var kind: String = "double_damage"

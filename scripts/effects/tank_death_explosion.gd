@@ -93,6 +93,7 @@ func _play_sound() -> void:
 	var player := AudioStreamPlayer3D.new()
 	player.stream = load(SOUND_PATH) as AudioStream
 	player.volume_db = -2.0
+	player.bus = &"SFX"
 	player.max_distance = 120.0
 	player.finished.connect(player.queue_free)
 	add_child(player)

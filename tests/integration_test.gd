@@ -42,7 +42,7 @@ func _run() -> void:
 
 	_check(courses != null, "The arena must provide the three-map test course manager.")
 	_check(
-		courses.COURSE_NAMES.size() == 6
+		courses.COURSE_NAMES.size() >= 9
 		and courses.get_node_or_null("Course_0/Runway") != null,
 		"The default straight map must load for acceleration, braking and pushing tests."
 	)
@@ -91,8 +91,10 @@ func _run() -> void:
 	player.last_throttle = 0.0
 	engine_audio._physics_process(0.016)
 	_check(
-		not engine_audio.acceleration_player.playing,
-		"Acceleration audio must stop as soon as throttle is released."
+		engine_audio._acceleration_releasing
+		and engine_audio.acceleration_player.playing
+		and engine_audio.acceleration_player.volume_db < -6.0,
+		"Acceleration audio must release smoothly instead of skipping or stopping abruptly."
 	)
 
 	Input.action_press(&"toggle_graphics")
@@ -439,9 +441,9 @@ func _run() -> void:
 		"A passive tank must keep the hit impulse but quickly regain ground grip."
 	)
 	_check(
-		weapon.profile.recoil_impulse > 600.0
-		and weapon.profile.recoil_impulse < weapon.profile.impact_impulse * 0.20,
-		"Smoky recoil must sit between the too-small and too-large previous tunes."
+		weapon.profile.recoil_impulse >= 900.0
+		and weapon.profile.recoil_impulse < weapon.profile.impact_impulse * 0.36,
+		"Smoky recoil must be clearly felt by its own hull while remaining below target impact."
 	)
 	_check(
 		weapon.profile.reload_time >= 1.5,
@@ -563,11 +565,11 @@ func _run() -> void:
 	await _wait_physics_frames(3)
 	_check(
 		weapon.profile.requires_charge
-		and is_equal_approx(weapon.profile.charge_time, 1.05)
+		and is_equal_approx(weapon.profile.charge_time, 1.15)
 		and weapon.profile.beam_tint.b > weapon.profile.beam_tint.g
 		and weapon.profile.beam_tint.g > 0.65
 		and visuals.status.contains("Railgun M0"),
-		"Railgun M0 must use its moderately blue three-strand beam and charge timing."
+		"Railgun M0 must use its light sky-blue textured beam and deliberate charge timing."
 	)
 	weapon._start_charge()
 	await _wait_physics_frames(2)

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="TankPaintProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/tanks/tank_paint_profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+paint_id = "forest"
+display_name = "Forest Guard"
+tint = Color(0.72, 0.88, 0.64, 1)
+turret_protections = {"firebird": 0.06, "smoky": 0.08}

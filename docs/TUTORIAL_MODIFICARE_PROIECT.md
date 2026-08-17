@@ -99,17 +99,23 @@ res://scripts/tanks/turret_controller.gd
 
 Schimbarea din Inspector/scene are prioritate pentru instanța respectivă. Schimbarea valorii implicite din script afectează nodurile noi care nu au o valoare salvată separat.
 
-## 5. Modifică armele M0/M1
+## 5. Modifică armele M0/M1/M2
 
 Profilurile sunt aici:
 
 ```text
 res://config/weapons/smoky_m0.tres
 res://config/weapons/smoky_m1.tres
+res://config/weapons/smoky_m2.tres
 res://config/weapons/firebird_m0.tres
 res://config/weapons/firebird_m1.tres
+res://config/weapons/firebird_m2.tres
 res://config/weapons/twins_m0.tres
 res://config/weapons/twins_m1.tres
+res://config/weapons/twins_m2.tres
+res://config/weapons/railgun_m0.tres
+res://config/weapons/railgun_m1.tres
+res://config/weapons/railgun_m2.tres
 ```
 
 Deschide un profil și modifică în Inspector:

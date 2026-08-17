@@ -1,4 +1,4 @@
-[gd_scene load_steps=26 format=3]
+[gd_scene load_steps=27 format=3]
 
 [ext_resource type="Script" path="res://scripts/tanks/tank_controller.gd" id="1_controller"]
 [ext_resource type="Resource" path="res://config/tanks/classic_tanki.tres" id="2_handling"]
@@ -15,12 +15,13 @@
 [ext_resource type="Script" path="res://scripts/tanks/hull_loadout_controller.gd" id="13_hull_loadout"]
 [ext_resource type="Script" path="res://scripts/tanks/tank_damage_hitbox.gd" id="14_damage_hitbox"]
 [ext_resource type="Script" path="res://scripts/effects/tank_track_dust.gd" id="15_track_dust"]
+[ext_resource type="Script" path="res://scripts/tanks/paint_loadout_controller.gd" id="16_paint_loadout"]
 
 [sub_resource type="ConvexPolygonShape3D" id="ConvexShape_hull"]
 points = PackedVector3Array(-1.65, 0.3, -2.59, 1.65, 0.3, -2.59, -1.65, 0.03, -1.95, 1.65, 0.03, -1.95, -1.65, 0.03, 1.95, 1.65, 0.03, 1.95, -1.65, 0.3, 2.59, 1.65, 0.3, 2.59, -1.65, 1.28, -2.3, 1.65, 1.28, -2.3, -1.65, 1.28, 2.3, 1.65, 1.28, 2.3)
 
 [sub_resource type="PhysicsMaterial" id="TankPhysicsMaterial"]
-friction = 0.12
+friction = 0.24
 bounce = 0.02
 
 [sub_resource type="BoxShape3D" id="BoxShape_turret"]
@@ -69,16 +70,12 @@ can_sleep = false
 linear_damp = 0.15
 angular_damp = 0.35
 contact_monitor = true
-max_contacts_reported = 16
+max_contacts_reported = 24
 script = ExtResource("1_controller")
 handling = ExtResource("2_handling")
 
 [node name="HullCollider" type="CollisionShape3D" parent="."]
 shape = SubResource("ConvexShape_hull")
-
-[node name="TurretCollider" type="CollisionShape3D" parent="."]
-position = Vector3(0, 1.62, -0.29)
-shape = SubResource("BoxShape_turret")
 
 [node name="HullDamageHitbox" type="Area3D" parent="."]
 collision_layer = 4
@@ -146,6 +143,7 @@ shot_audio_path = NodePath("ShotAudio")
 [node name="ShotAudio" type="AudioStreamPlayer3D" parent="SuspensionRig/TurretPivot/Weapon"]
 unit_size = 10.0
 max_distance = 90.0
+bus = &"SFX"
 
 [node name="EngineAudio" type="Node3D" parent="."]
 script = ExtResource("9_engine_audio")
@@ -165,14 +163,21 @@ weapon_path = NodePath("../SuspensionRig/TurretPivot/Weapon")
 script = ExtResource("13_hull_loadout")
 visuals_path = NodePath("../SuspensionRig/TankVisuals")
 
+[node name="PaintLoadout" type="Node" parent="."]
+script = ExtResource("16_paint_loadout")
+visuals_path = NodePath("../SuspensionRig/TankVisuals")
+
 [node name="Idle" type="AudioStreamPlayer3D" parent="EngineAudio"]
 volume_db = 12.0
+bus = &"Engine"
 
 [node name="Acceleration" type="AudioStreamPlayer3D" parent="EngineAudio"]
 volume_db = -6.0
+bus = &"Engine"
 
 [node name="Moving" type="AudioStreamPlayer3D" parent="EngineAudio"]
 volume_db = -36.0
+bus = &"Engine"
 
 [node name="BlobShadow" type="MeshInstance3D" parent="."]
 cast_shadow = 0

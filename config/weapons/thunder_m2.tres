@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="WeaponProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+damage = 168.0
+reload_time = 2.88
+range_m = 148.0
+impact_impulse = 6000.0
+recoil_impulse = 1660.0
+recoil_angular_multiplier = 2.52
+body_recoil_multiplier = 0.55
+turret_rotation_speed_degrees = 48.0
+splash_radius_m = 10.2
+splash_damage_multiplier = 0.67
+splash_impulse_multiplier = 0.40
+splash_self_damage_multiplier = 0.38
+muzzle_flash_texture_path = "res://assets/local_generated/turrets/thunder_m2/shot.png"
+muzzle_pixel_size = 0.015
+muzzle_tint = Color(1.0, 0.42, 0.12, 1.0)
+impact_texture_path = "res://assets/local_generated/turrets/thunder_m2/fire.png"
+impact_frames = 29
+impact_fps = 54.0
+impact_pixel_size = 0.0235
+impact_tint = Color(1.0, 0.56, 0.30, 0.92)
+shot_sound_path = "res://assets/local_generated/turrets/thunder_m2/thunder_shot.mp3"
+impact_sound_path = "res://assets/local_generated/turrets/thunder_m2/thunder_fire.mp3"
+shot_volume_db = 1.5
+audible_distance_m = 145.0

@@ -144,38 +144,26 @@ func _run() -> void:
 	modes.select_mode(2)
 	await _wait(28)
 	_check(
-		modes._generator_visuals.size() == 2
-		and modes._convoy_phase == 0,
-		"Reactor Breakout starts with two generator zones and phase-one escort."
+		modes._convoy_phase == 0 and modes._generator_phase_elapsed >= 0.0,
+		"Reactor Breakout starts in the north escort phase."
 	)
 	modes._convoy.global_position.z = 45.0
-	modes._process_convoy_breakout(0.1)
+	modes._process_convoy_breakout(modes.CONVOY_PHASE_DURATIONS[0] + 0.1)
 	_check(
 		modes._convoy_phase == 1
 		and (modes._convoy.get_node("CombatAI") as CombatBotController).movement_locked,
-		"Convoy waits at the closed gate for generator capture."
+		"Convoy stops at the service point for the timed defence phase."
 	)
-	player.global_position = modes._generator_positions[0]
-	modes._ally.global_position = modes._generator_positions[1]
-	modes._update_generator_capture(4.1)
+	modes._process_convoy_breakout(modes.CONVOY_PHASE_DURATIONS[1] + 0.1)
 	_check(
 		modes._convoy_phase == 2,
-		"Player and ally can capture both generators and open route selection."
+		"Convoy resumes automatically after the service defence timer."
 	)
-	var gate_barrier := courses._course_root.get_node("SecurityGateBarrier") as StaticBody3D
-	_check(gate_barrier.collision_layer == 0 and not gate_barrier.visible, "Captured generators open the physical security gate.")
-	player.global_position = Vector3(-10, 0.15, 28)
-	modes._update_route_choice(0.1)
+	modes._convoy.global_position.z = -85.0
+	modes._process_convoy_breakout(modes.CONVOY_PHASE_DURATIONS[2] + 0.1)
 	_check(
-		modes._route_choice == "short" and modes._convoy_phase == 3,
-		"Driving left selects the short dangerous route and its ambush."
-	)
-	modes._begin_final_stand()
-	_check(
-		modes._convoy_phase == 4
-		and is_instance_valid(modes._juggernaut)
-		and is_equal_approx(modes._survival_remaining, 75.0),
-		"Final stand spawns the Mammoth Juggernaut and 75-second extraction timer."
+		modes._convoy_phase == 3,
+		"Reaching the south checkpoint starts the final timed extraction defence."
 	)
 	var order_before := modes._ally_order_index
 	modes._cycle_ally_order()

@@ -13,12 +13,15 @@ enum ShotKind { HITSCAN, PROJECTILE }
 @export_range(0.05, 5.0, 0.05) var projectile_radius: float = 0.22
 @export var alternate_barrels: bool = false
 @export_range(0.0, 2.0, 0.01) var barrel_offset_m: float = 0.0
+@export_range(-1.0, 1.0, 0.01) var muzzle_lateral_correction_m: float = 0.0
 @export_range(0.0, 60.0, 0.5) var spread_degrees: float = 0.0
 @export var continuous_fire: bool = false
 @export_range(0, 200, 1) var magazine_capacity: int = 0
 @export_range(0.1, 20.0, 0.1) var magazine_reload_time: float = 4.0
 @export var requires_charge: bool = false
 @export_range(0.05, 5.0, 0.05) var charge_time: float = 1.05
+@export_range(0.0, 8.0, 0.05) var charge_light_energy: float = 2.4
+@export_range(1.0, 16.0, 0.1) var charge_light_range: float = 7.2
 @export var pierces_tanks: bool = false
 @export var auto_aim_enabled: bool = true
 @export_range(0.0, 20.0, 0.25) var auto_aim_horizontal_degrees: float = 7.0
@@ -32,6 +35,10 @@ enum ShotKind { HITSCAN, PROJECTILE }
 @export_range(1.0, 5.0, 0.05) var critical_damage_multiplier: float = 2.0
 @export_range(0.0, 20.0, 0.1) var burning_damage_per_second: float = 0.0
 @export_range(0.0, 10.0, 0.1) var burning_duration: float = 0.0
+@export_range(0.0, 30.0, 0.1) var splash_radius_m: float = 0.0
+@export_range(0.0, 1.0, 0.01) var splash_damage_multiplier: float = 0.0
+@export_range(0.0, 1.0, 0.01) var splash_impulse_multiplier: float = 0.35
+@export_range(0.0, 1.0, 0.01) var splash_self_damage_multiplier: float = 0.0
 
 @export_group("Visual effects")
 @export_file("*.png", "*.webp") var muzzle_flash_texture_path: String
@@ -51,10 +58,13 @@ enum ShotKind { HITSCAN, PROJECTILE }
 @export_file("*.png", "*.webp") var charge_part2_texture_path: String
 @export_file("*.png", "*.webp") var charge_part3_texture_path: String
 @export_file("*.png", "*.webp") var projectile_texture_path: String
+@export_file("*.png", "*.webp") var projectile_launch_texture_path: String
 @export_range(1, 32, 1) var projectile_frames: int = 1
 @export_range(1.0, 120.0, 1.0) var projectile_fps: float = 30.0
 @export var projectile_start_tint: Color = Color.WHITE
 @export var projectile_end_tint: Color = Color.WHITE
+@export_range(0.0, 0.5, 0.01) var projectile_color_hold_duration: float = 0.05
+@export_range(0.0, 1.0, 0.01) var projectile_launch_duration: float = 0.0
 
 @export_group("Firebird stream")
 @export_range(1, 32, 1) var flame_frames: int = 10

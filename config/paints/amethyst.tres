@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="TankPaintProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/tanks/tank_paint_profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+paint_id = "amethyst"
+display_name = "Amethyst Matrix"
+tint = Color(0.76, 0.56, 1, 1)
+turret_protections = {"railgun": 0.08, "thunder": 0.05, "twins": 0.07}
